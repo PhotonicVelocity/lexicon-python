@@ -508,8 +508,9 @@ Left open when v1.12 support landed (2026-11-11):
 2. **All tracks from `update("selected")`.** The response's `data.tracks` holds every edited track, but `update()`
    returns `data.track`, the first one. An `update_selected()` returning the list would expose it.
 3. **Control actions found only in the app bundle.** `Appearance_ZoomReset`, `Incoming_AllDone`,
-   `MusicPlayer_MetronomeSettings`, and `Navigation_SyncMobileApp` are in the 1.12.0 hotkey enum but not the spec. Test
-   them against an empty library before adding them to `ControlAction`.
+   `MusicPlayer_MetronomeSettings`, and `Navigation_SyncMobileApp` (since 1.12.0) and `Navigation_Back` and
+   `Navigation_Forward` (since 1.12.5) are in the hotkey enum but not the spec. Test them against an empty library
+   before adding them to `ControlAction`.
 4. **Cue `activeLoop` as a boolean on v1.11.** The client now sends `true`/`false`, which v1.12 requires. v1.11.15
    accepted `0`/`1`; booleans were not tested there.
 5. **Storing tokens.** The client keeps `lex.token` in memory and leaves storage to the caller. A helper that saves it

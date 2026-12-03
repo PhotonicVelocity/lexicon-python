@@ -294,6 +294,39 @@ app bundle matches 1.12.0, and the read-only requests from the section above giv
 re-tested. Lexicon plugins may now list `127.0.0.1` and `localhost` in their network permissions, which 1.12.0 rejected;
 that does not affect the Local API.
 
+### Checked 2026-12-03 (Lexicon 1.12.5)
+
+Lexicon 1.12.2 to 1.12.5 change the Local API only in the actions `POST /v1/control` accepts. The spec published with
+1.12.5 differs from the 2026-11-09 one only in the Control Actions enum and its descriptions, and
+`docs/lexicon-api-docs.yaml` now holds it. Apart from the action list, the API code in the 1.12.5 app bundle matches
+1.12.1: the same routes, validation, response shapes, error codes, and app approval. Writes were re-tested: the
+integration suite passes on 1.12.5.
+
+Control actions:
+
+- The spec adds `MusicPlayer_PreviewSelected`, `MusicPlayer_StopPreview`, `MusicPlayer_ResetCueWithCueTemplate` and
+  `MusicPlayer_ResetCueWithCueTemplate1` to `16`, `DeckConnect_FindDeckTrack` and `DeckConnect_FindDeckTrack1` to `8`,
+  and 28 `GhostCurator_*` actions. `ControlAction` lists them all. `MusicPlayer_StopPreview` was accepted in a live
+  test; the others were not sent.
+- The spec now lists the ten player load actions as `DeckConnect_*` and no longer lists `Direct2Cdj_*`. `ControlAction`
+  keeps the `Direct2Cdj_*` names for Lexicon 1.11.
+- The six `GhostCurator_*` actions that the 1.12.0 section found only in the app bundle are among the added ones, so
+  they no longer need `validation="off"`.
+- The 1.12.5 bundle also has `Navigation_Back` and `Navigation_Forward`, which the spec does not list. See Undocumented
+  Control Actions below.
+
+Adding tracks:
+
+- `POST /v1/tracks` now reads the app's key analysis setting to decide whether an added track gets its key analyzed;
+  1.12.1 asked the analyzer whether it could run (app bundle; not live-tested). The response is unchanged.
+
+Multi Library (in Lexicon since 1.12.0, off by default):
+
+- The API serves the library that is open. It has no request to list or switch libraries, and nothing in a response says
+  which library is open (app bundle).
+- Approved apps are shared by all libraries: an app approved while the main library was open was let in by name in a
+  newly created library, without a popup (live-tested).
+
 ## Undocumented Fields in API Responses
 
 - `GET /v1/track`
@@ -308,13 +341,16 @@ that does not affect the Local API.
 
 ## Undocumented Control Actions
 
-`POST /v1/control` accepts any action the app's hotkey executor resolves, not only the enum in the spec. Found in the
-Lexicon 1.11.13 bundle, not live-tested:
+`POST /v1/control` accepts any action the app's hotkey executor resolves, not only the enum in the spec. These are in
+the Lexicon 1.12.5 bundle but not in the spec, and have not been live-tested:
 
-- `PluginRunActionByName` with parameters `pluginName` and `pluginActionName` runs a plugin action.
-- `PluginRunAction_<pluginId>:<actionId>` runs a plugin action by id; the action string carries both ids.
-- `Direct2Cdj_LoadDeck`, `Direct2Cdj_LoadEmptyDeck`, and `Direct2Cdj_LoadDeck1` through `Direct2Cdj_LoadDeck8` load
-  tracks onto connected CDJs.
+- `Appearance_ZoomReset`, `Incoming_AllDone`, `MusicPlayer_MetronomeSettings`, and `Navigation_SyncMobileApp`, in the
+  bundle since 1.12.0.
+- `Navigation_Back` and `Navigation_Forward`, new in 1.12.5.
+
+`ControlAction` leaves them out; send them with `validation="off"`. The plugin actions (`PluginRunActionByName`,
+`PluginRunAction_<pluginId>:<actionId>`) and the player load actions, which this section listed while the spec lacked
+them, have been in the spec since its 2026-11-01 publication.
 
 ## Other Minor Documentation Issues
 
