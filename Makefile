@@ -1,25 +1,29 @@
-.PHONY: help test lint format type-check check all clean update-control-actions update-docs update-models update-api-reference update-all convert-test-docs
+.PHONY: help test run-tests run-integration-tests lint-check lint-fix lint-fix-unsafe format-check format-fix fix all clean update-control-actions
 
 # When uv is on PATH, run tools via the project environment; otherwise use pytest/ruff from PATH (e.g. activated venv).
 UV_RUN := $(if $(shell command -v uv 2>/dev/null),uv run,)
 
 help:
 	@echo "Available commands:"
-	@echo "  make test        - Run tests with pytest"
-	@echo "  make lint        - Run ruff linter"
-	@echo "  make format      - Check code formatting with ruff"
-	@echo "  make format-fix  - Auto-fix formatting issues with ruff"
-	@echo "  make type-check  - Run mypy type checker"
-	@echo "  make check       - Run all checks (lint, format, type-check, test)"
-	@echo "  make all         - Same as 'make check'"
-	@echo "  make clean       - Clean cache files"
+	@echo "  make test                   - Fix formatting and lint, check both, then run the unit tests"
+	@echo "  make all                    - Same as 'make test'"
+	@echo "  make run-tests              - Run the unit tests (no Lexicon needed)"
+	@echo "  make run-integration-tests  - Run the integration tests against Lexicon;"
+	@echo "                                needs an empty test library open (README: Integration tests)"
+	@echo "  make lint-check             - Check for lint issues with ruff"
+	@echo "  make lint-fix               - Auto-fix lint issues with ruff"
+	@echo "  make lint-fix-unsafe        - Auto-fix lint issues, including ruff's unsafe fixes"
+	@echo "  make format-check           - Check formatting with ruff"
+	@echo "  make format-fix             - Auto-fix formatting with ruff"
+	@echo "  make fix                    - Run lint-fix and format-fix"
 	@echo "  make update-control-actions - Regenerate ControlAction from the vendored spec"
+	@echo "  make clean                  - Remove cache files"
 
 # Run tests with coverage
 run-tests:
 	$(UV_RUN) pytest --cov=src --cov-branch --cov-report=term-missing
 
-# Run integration tests
+# Run integration tests. Lexicon v1.12+ must have an empty test library open (README: Integration tests).
 run-integration-tests:
 	$(UV_RUN) pytest -m integration
 
@@ -53,8 +57,8 @@ update-control-actions:
 # Run all fixers
 fix: lint-fix format-fix
 
-# Alias for check
-all: check
+# Alias for test
+all: test
 
 # Clean cache files
 clean:

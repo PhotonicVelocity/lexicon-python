@@ -193,8 +193,7 @@ Authentication:
   let in (HTTP 200). The spec's error code `11` says such a request is refused with 409; the web page says local apps
   are let in by name after approval. The web page matches 1.12.0. Not tested from another device, where the page says
   the token is always required.
-- A request with an `Origin` header is answered at once with 401 and error code `9`, without a popup. The integration
-  harness relies on this to check whether the API is up.
+- A request with an `Origin` header is answered at once with 401 and error code `9`, without a popup.
 - A token in the query string is ignored (401, code `9`, with an `Origin` header). The page says tokens only work in the
   `Authorization` header.
 - `POST /v1/auth/pair` returned the token in `data.token` 2.8 s after the user clicked Allow. The `X-Lexicon-Token`

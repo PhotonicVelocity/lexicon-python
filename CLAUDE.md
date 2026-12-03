@@ -22,3 +22,19 @@ creates noisy single-commit merge bubbles that clutter `git log`.
 
 Rule of thumb: if the branch has ≥3 commits, the bubble is worth keeping. 1-2
 commits, fast-forward.
+
+## Integration Tests
+
+`make run-integration-tests` writes to the library Lexicon has open, and several
+tests delete every track in it. It runs only on an empty test library; the README
+section "Integration tests" has the setup and the steps.
+
+- Switching libraries is a manual step in Lexicon's UI. Ask the developer to
+  switch Lexicon to their test library, and wait for them to confirm, before
+  running the integration tests. Tell them when you are done so they can switch
+  back.
+- Do not switch libraries, quit or launch Lexicon, or change files in Lexicon's
+  data folder yourself.
+- If the harness refuses to run, report its message. Do not work around the
+  empty-library check.
+- `make run-tests` (the unit tests) needs no Lexicon and is always safe to run.

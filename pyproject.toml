@@ -40,7 +40,7 @@ package-dir = {"" = "src"}
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-  "integration: integration tests requiring a running Lexicon instance",
+  "integration: integration tests; need Lexicon v1.12+ running with an empty test library open (see README)",
 ]
 addopts = "-m 'not integration'"
 

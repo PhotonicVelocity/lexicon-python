@@ -1,23 +1,21 @@
 """Integration test fixtures for Lexicon API.
 
-Provides a Lexicon client against a library emptied for the run, plus factories
-for the audio files the tests add. The app and database lifecycle these fixtures
-drive lives in lifecycle.py.
+The integration tests run against the library Lexicon has open, and several of
+them delete every track in it. They need Lexicon v1.12 or newer with Multi
+Library turned on and an empty library created for them; the developer switches
+Lexicon to it before the run and back afterwards. The harness never switches
+libraries, quits or launches Lexicon, or touches Lexicon's files.
 
-Note: The Lexicon local API must be enabled in Lexicon settings for tests to connect.
-Lexicon v1.12 and newer ask the user to allow each app: the first run shows a popup
-for the app named in TEST_APP_NAME, and the tests wait for it. Lexicon keeps that
-answer outside main.db, so the swapped library does not ask again.
-
-The swap renames main.db. If the Lexicon data folder is synced to another machine
-(Syncthing, Dropbox, iCloud), pause the sync first, or the empty library and the
-rename reach that machine too.
-
-A watch folder configured in Lexicon is stored in Electron's Local Storage, not
-in main.db, so the emptied library still imports it on launch (observed: 6265
-tracks within 5 s of the API answering). The import only reads the files. The
-empty-library guard below passes because the API answers before the import
-lands; test_delete_track then removes every row, watch-folder rows included.
+The session fixture below (see library_guard.py) runs before the first test:
+    1. Connects as the app named in TEST_APP_NAME. The first run shows Lexicon's
+       approval popup for it, and the connection waits for the answer. Lexicon
+       keeps approvals outside the libraries, so the test library is covered too.
+    2. Stops the whole run unless the open library has no tracks at all, archived
+       ones included. A failure to connect or to check also stops it.
+    3. Deletes the playlists, tags and tag categories an interrupted run left.
+After the last test, whether the tests passed, failed or were interrupted, it
+deletes every track and the suite's playlists, tags and tag categories, and
+reports a failure to do so as an error.
 """
 
 import array
@@ -31,89 +29,37 @@ import pytest
 
 from lexicon import Lexicon
 
-from . import lifecycle
-from .lifecycle import (
-    IS_MACOS,
-    IS_WINDOWS,
-    backup_db,
-    clear_db,
-    is_api_ready,
-    launch_lexicon,
-    quit_lexicon,
-    restore_db,
-)
+from . import library_guard
 
 TEST_APP_NAME = "lexicon-python integration tests"
 
-if not IS_MACOS and not IS_WINDOWS and lifecycle.LEXICON_DATA_DIR == "":
-    pytest.skip(
-        "Set LEXICON_DATA_DIR environment variable to the Lexicon data directory",
-        allow_module_level=True,
-    )
+
+def _connect() -> Lexicon:
+    return Lexicon(app_name=TEST_APP_NAME)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="session", autouse=True)
 def lexicon():
-    """Session-scoped fixture that provides a Lexicon client against a clean library.
+    """Session-scoped client for the empty test library.
 
-    If Lexicon is already running with an empty library, uses it as-is
-    and skips the db swap (useful for iterating on tests).
-
-    Otherwise:
-        Setup:
-            1. Quits Lexicon if running
-            2. Backs up the current database
-            3. Removes the database so Lexicon starts fresh
-            4. Launches Lexicon and waits for the API
-        Teardown:
-            1. Quits Lexicon
-            2. Restores the original database
-            3. Relaunches Lexicon
+    Autouse, so the empty check runs before any test in this directory, whether
+    or not the test asks for the client.
     """
-    swapped = False
-
-    # Check if already running with an empty library. Lexicon() verifies the
-    # connection on construction, so it is only built once the API answers.
-    if is_api_ready():
-        client = Lexicon(app_name=TEST_APP_NAME)
-        tracks = client.tracks.list()
-        if not tracks or len(tracks) == 0:
-            yield client
-            return
-
-    # Need to swap — library is populated or Lexicon isn't running. The process
-    # check comes first: an app whose API is off or not answering still holds
-    # main.db open, and moving the files under it can lose or corrupt the library.
-    was_running = lifecycle.is_lexicon_running() or is_api_ready()
-    if was_running:
-        quit_lexicon()
-    if lifecycle.is_lexicon_running():
-        raise RuntimeError(
-            "Lexicon is still running; refusing to move main.db out from under it."
-        )
-    backup_db()
-    clear_db()
-    swapped = True
+    try:
+        client = library_guard.open_test_library(_connect)
+    except library_guard.LibraryRefused as exc:
+        pytest.exit(f"Integration tests refused to run.\n\n{exc}")
 
     try:
-        launch_lexicon()
-        client = Lexicon(app_name=TEST_APP_NAME)
-
-        # Guard: verify the library is empty
-        tracks = client.tracks.list()
-        if tracks and len(tracks) > 0:
-            raise RuntimeError(
-                f"Integration tests require an empty library, but found {len(tracks)} tracks. "
-                "The database swap may have failed."
-            )
-
         yield client
     finally:
-        if swapped:
-            quit_lexicon()
-            restore_db()
-            if was_running:
-                launch_lexicon()
+        problems = library_guard.clean_up(client)
+    if problems:
+        pytest.fail(
+            "Cleaning up the test library failed; the next run may be refused or "
+            "find leftovers:\n  - " + "\n  - ".join(problems),
+            pytrace=False,
+        )
 
 
 TEST_DIR = Path(__file__).resolve().parent
