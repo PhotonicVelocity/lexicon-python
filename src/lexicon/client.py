@@ -388,8 +388,11 @@ class Lexicon:
         target is missing, such as a hotkey for the selected tracks with nothing
         selected, or ``MusicPlayer_Load`` without ``id``.
 
-        ``ControlAction`` follows the newest spec, so it can name actions that the
-        running Lexicon rejects. See ``docs/api-issues.md``.
+        ``ControlAction`` follows the newest spec, plus the Lexicon 1.11
+        ``Direct2Cdj_*`` names of the ten ``DeckConnect_*`` load actions, so it
+        can name actions that the running Lexicon rejects: 1.12 rejects the
+        ``Direct2Cdj_*`` names, and an older release does not know actions the
+        spec added later. See ``docs/api-issues.md``.
         """
         if validation != "off" and action not in CONTROL_ACTIONS:
             if validation == "strict":

@@ -21,9 +21,9 @@ from __future__ import annotations
 from typing import Literal, get_args
 
 # Generated from the Control Actions enum in docs/lexicon-api-docs.yaml by
-# scripts/update_control_actions.py, plus the DeckConnect_* names Lexicon 1.12 uses for the
-# spec's Direct2Cdj_* actions. Do not edit by hand. The list covers several Lexicon versions,
-# so a name here can be one the running Lexicon rejects; see docs/api-issues.md.
+# scripts/update_control_actions.py, plus the Direct2Cdj_* names Lexicon 1.11 uses for ten of
+# the spec's DeckConnect_* actions. Do not edit by hand. The list covers several Lexicon
+# versions, so a name here can be one the running Lexicon rejects; see docs/api-issues.md.
 ControlAction = Literal[
 {names}
 ]
@@ -31,29 +31,37 @@ CONTROL_ACTIONS: tuple[ControlAction, ...] = get_args(ControlAction)
 '''
 
 
-# Lexicon 1.12 renamed DIRECT2CDJ to DeckConnect, and its hotkey actions with it: 1.12.0
-# answers Direct2Cdj_LoadDeck with "Unknown control action" and accepts DeckConnect_LoadDeck.
-# The spec published 2026-11-09 still lists the old names. Both stay in the list so the
-# type covers 1.11 and 1.12; the running Lexicon rejects the one it does not know.
-RENAMED_PREFIXES = {"Direct2Cdj_": "DeckConnect_"}
+# Lexicon 1.12 renamed DIRECT2CDJ to DeckConnect, and its hotkey actions with it: 1.12 answers
+# Direct2Cdj_LoadDeck with "Unknown control action" and accepts DeckConnect_LoadDeck, while
+# 1.11 knows only the Direct2Cdj_* names. The spec lists only the DeckConnect_* names, so the
+# 1.11 names are added back, each right before its 1.12 name, to keep the type covering both
+# versions. Only these ten actions existed in 1.11; later DeckConnect_* actions such as
+# DeckConnect_FindDeckTrack have no older name.
+LEGACY_NAMES = {
+    f"DeckConnect_{suffix}": f"Direct2Cdj_{suffix}"
+    for suffix in ["LoadDeck", "LoadEmptyDeck", *(f"LoadDeck{n}" for n in range(1, 9))]
+}
 
 
-def with_renames(names: list[str]) -> list[str]:
-    """Insert each renamed action right after the spec name it replaces."""
+def with_legacy_names(names: list[str]) -> list[str]:
+    """Insert each legacy action name right before the spec name that replaced it."""
+    missing = sorted(set(LEGACY_NAMES) - set(names))
+    if missing:
+        raise SystemExit(
+            f"Spec no longer lists {', '.join(missing)}; update LEGACY_NAMES"
+        )
     result: list[str] = []
     for name in names:
+        legacy = LEGACY_NAMES.get(name)
+        if legacy is not None and legacy not in names:
+            result.append(legacy)
         result.append(name)
-        for old, new in RENAMED_PREFIXES.items():
-            if name.startswith(old):
-                renamed = new + name[len(old) :]
-                if renamed not in names:
-                    result.append(renamed)
     return result
 
 
 def main() -> None:
     spec = yaml.safe_load(SPEC.read_text())
-    names = with_renames(spec["components"]["schemas"]["Control Actions"]["enum"])
+    names = with_legacy_names(spec["components"]["schemas"]["Control Actions"]["enum"])
     OUTPUT.write_text(TEMPLATE.format(names="\n".join(f'    "{n}",' for n in names)))
     print(f"Wrote {len(names)} actions to {OUTPUT.relative_to(ROOT)}")
 

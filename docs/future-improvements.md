@@ -507,7 +507,7 @@ Left open when v1.12 support landed (2026-11-11):
    same; v1.11 needs the current path, and `search()` already detects a v1.11 that ignored the filter.
 2. **All tracks from `update("selected")`.** The response's `data.tracks` holds every edited track, but `update()`
    returns `data.track`, the first one. An `update_selected()` returning the list would expose it.
-3. **Control actions found only in the app bundle.** `GhostCurator_*`, `Appearance_ZoomReset`, `Incoming_AllDone`,
+3. **Control actions found only in the app bundle.** `Appearance_ZoomReset`, `Incoming_AllDone`,
    `MusicPlayer_MetronomeSettings`, and `Navigation_SyncMobileApp` are in the 1.12.0 hotkey enum but not the spec. Test
    them against an empty library before adding them to `ControlAction`.
 4. **Cue `activeLoop` as a boolean on v1.11.** The client now sends `true`/`false`, which v1.12 requires. v1.11.15

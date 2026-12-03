@@ -100,6 +100,19 @@ class ControlTests(unittest.TestCase):
             {"action": "MusicPlayer_Load", "parameters": {"id": 123}},
         )
 
+    def test_sends_several_parameters(self):
+        client, session = make_client(FakeResponse(json_payload={}))
+
+        client.control("GhostCurator_LoadSuggestion", index=0, deckNumber=2)
+
+        self.assertEqual(
+            session.calls[0][3],
+            {
+                "action": "GhostCurator_LoadSuggestion",
+                "parameters": {"index": 0, "deckNumber": 2},
+            },
+        )
+
     def test_keeps_a_null_parameter(self):
         # Application_SetColor uses a null color to remove the color.
         client, session = make_client(FakeResponse(json_payload={}))
@@ -448,11 +461,32 @@ class AuthTests(unittest.TestCase):
             client.pair()
 
     def test_deckconnect_names_are_control_actions(self):
-        # Lexicon 1.12 renamed the Direct2Cdj_* actions; both stay valid names.
-        self.assertIn("DeckConnect_LoadDeck", CONTROL_ACTIONS)
-        self.assertIn("DeckConnect_LoadDeck8", CONTROL_ACTIONS)
-        self.assertIn("Direct2Cdj_LoadDeck", CONTROL_ACTIONS)
+        # Lexicon 1.12 renamed the Direct2Cdj_* actions to DeckConnect_*. The spec lists
+        # only the new names; the ten 1.11 names stay valid, each before its new name.
+        suffixes = ["LoadDeck", "LoadEmptyDeck", *(f"LoadDeck{n}" for n in range(1, 9))]
+        for suffix in suffixes:
+            with self.subTest(suffix=suffix):
+                legacy = CONTROL_ACTIONS.index(f"Direct2Cdj_{suffix}")
+                self.assertEqual(CONTROL_ACTIONS[legacy + 1], f"DeckConnect_{suffix}")
+        direct2cdj = [a for a in CONTROL_ACTIONS if a.startswith("Direct2Cdj_")]
+        self.assertEqual(len(direct2cdj), 10)
+        # DeckConnect_FindDeckTrack is newer than the rename and has no 1.11 name.
+        self.assertIn("DeckConnect_FindDeckTrack", CONTROL_ACTIONS)
+        self.assertIn("DeckConnect_FindDeckTrack8", CONTROL_ACTIONS)
         self.assertEqual(len(CONTROL_ACTIONS), len(set(CONTROL_ACTIONS)))
+
+    def test_actions_from_the_1_12_5_spec_are_control_actions(self):
+        for action in [
+            "MusicPlayer_PreviewSelected",
+            "MusicPlayer_StopPreview",
+            "MusicPlayer_ResetCueWithCueTemplate",
+            "MusicPlayer_ResetCueWithCueTemplate16",
+            "GhostCurator_ToggleFollow",
+            "GhostCurator_SetEnergyDirection_Any",
+            "GhostCurator_LoadSuggestion",
+        ]:
+            with self.subTest(action=action):
+                self.assertIn(action, CONTROL_ACTIONS)
 
 
 if __name__ == "__main__":

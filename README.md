@@ -384,14 +384,16 @@ queue = lex.player.queue()  # the tracks after the loaded one
 lex.control("MusicPlayer_TogglePlay")
 lex.control("MusicPlayer_Load", id=123)
 lex.control("MusicPlayer_Seek", seconds=30)
+lex.control("GhostCurator_LoadSuggestion", index=0, deckNumber=2)
 ```
 
 It returns `True` when Lexicon accepts the request. Lexicon does not wait for the action to finish and has no completion
 signal, and it accepts an action whose target is missing, such as one for the selected tracks with nothing selected.
-Names are checked against the `ControlAction` list; pass `validation="off"` for one that is not listed. The list covers
-Lexicon v1.11 and v1.12, so it holds both names of the actions v1.12 renamed: v1.12 calls the `Direct2Cdj_*` player
-actions `DeckConnect_*` (`DeckConnect_LoadDeck`, `DeckConnect_LoadDeck1` to `8`, `DeckConnect_LoadEmptyDeck`) and
-rejects the old names.
+Names are checked against the `ControlAction` list; pass `validation="off"` for one that is not listed. The list follows
+the newest API spec, so it can hold actions an older Lexicon does not know, such as `MusicPlayer_PreviewSelected` and
+`DeckConnect_FindDeckTrack`, which the spec published with v1.12.5 added. It also keeps `Direct2Cdj_LoadDeck`,
+`Direct2Cdj_LoadDeck1` to `8`, and `Direct2Cdj_LoadEmptyDeck`, the v1.11 names of the `DeckConnect_*` load actions;
+v1.12 rejects them.
 
 ## Tools
 
@@ -458,7 +460,7 @@ v1.11 answers differently:
 | `playlists.update(position=)`                        | inserts, others shift   | stores the number, positions can overlap                 |
 | `tags.categories.update(tags=, position=)`           | yes                     | accepted but ignored                                     |
 | Cue `activeLoop`                                     | sent as `true`/`false`  | not tested with booleans                                 |
-| DeckConnect actions                                  | `DeckConnect_*`         | `Direct2Cdj_*`                                           |
+| DeckConnect actions                                  | `DeckConnect_*`         | `Direct2Cdj_*` for the ten load actions                  |
 
 ## Type Hints
 
