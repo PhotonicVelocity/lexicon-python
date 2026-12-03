@@ -93,8 +93,8 @@ Control
 
 - `lex.control(action, **parameters)` -> `POST /v1/control` (returns: bool; no body)
   - `True` means Lexicon accepted the request. It does not wait for the action and accepts one whose target is missing.
-  - Action names follow the newest spec plus the `DeckConnect_*` names v1.12 uses for the spec's `Direct2Cdj_*`, so each
-    Lexicon version rejects some of them. See api-issues.md.
+  - Action names follow the newest spec plus the v1.11 `Direct2Cdj_*` names of the ten `DeckConnect_*` load actions, so
+    each Lexicon version rejects some of them. See api-issues.md.
 
 ## Verb Sets (Locked)
 

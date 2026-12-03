@@ -384,14 +384,16 @@ queue = lex.player.queue()  # the tracks after the loaded one
 lex.control("MusicPlayer_TogglePlay")
 lex.control("MusicPlayer_Load", id=123)
 lex.control("MusicPlayer_Seek", seconds=30)
+lex.control("GhostCurator_LoadSuggestion", index=0, deckNumber=2)
 ```
 
 It returns `True` when Lexicon accepts the request. Lexicon does not wait for the action to finish and has no completion
 signal, and it accepts an action whose target is missing, such as one for the selected tracks with nothing selected.
-Names are checked against the `ControlAction` list; pass `validation="off"` for one that is not listed. The list covers
-Lexicon v1.11 and v1.12, so it holds both names of the actions v1.12 renamed: v1.12 calls the `Direct2Cdj_*` player
-actions `DeckConnect_*` (`DeckConnect_LoadDeck`, `DeckConnect_LoadDeck1` to `8`, `DeckConnect_LoadEmptyDeck`) and
-rejects the old names.
+Names are checked against the `ControlAction` list; pass `validation="off"` for one that is not listed. The list follows
+the newest API spec, so it can hold actions an older Lexicon does not know, such as `MusicPlayer_PreviewSelected` and
+`DeckConnect_FindDeckTrack`, which the spec published with v1.12.5 added. It also keeps `Direct2Cdj_LoadDeck`,
+`Direct2Cdj_LoadDeck1` to `8`, and `Direct2Cdj_LoadEmptyDeck`, the v1.11 names of the `DeckConnect_*` load actions;
+v1.12 rejects them.
 
 ## Tools
 
@@ -458,7 +460,7 @@ v1.11 answers differently:
 | `playlists.update(position=)`                        | inserts, others shift   | stores the number, positions can overlap                 |
 | `tags.categories.update(tags=, position=)`           | yes                     | accepted but ignored                                     |
 | Cue `activeLoop`                                     | sent as `true`/`false`  | not tested with booleans                                 |
-| DeckConnect actions                                  | `DeckConnect_*`         | `Direct2Cdj_*`                                           |
+| DeckConnect actions                                  | `DeckConnect_*`         | `Direct2Cdj_*` for the ten load actions                  |
 
 ## Type Hints
 
@@ -499,19 +501,43 @@ The lockfile (`uv.lock`) is checked in to ensure reproducible installs.
 ### Running Tests
 
 ```bash
-# Unit tests
-make run-tests
-
-# Integration tests (requires Lexicon running)
-# Note: Integration tests enforce an empty library state to avoid destructive edits on existing libraries.
-# The fixture setup will back up the existing library, clear it for testing, and restore it afterward.
-make run-integration-tests
+make run-tests              # unit tests, no Lexicon needed
+make run-integration-tests  # integration tests, against Lexicon with an empty test library open (see below)
 ```
 
-The integration fixture quits Lexicon and renames `main.db` while it runs. If the Lexicon data folder is synced to
-another machine (Syncthing, Dropbox, iCloud), pause the sync first. On Lexicon v1.12 the first run shows an approval
-popup for "lexicon-python integration tests"; Lexicon remembers the answer outside the library, so later runs do not ask
-again.
+#### Integration tests
+
+The integration tests add, edit and delete tracks, playlists and tags in the library Lexicon has open, and several of
+them delete every track in it. They run only on an empty library made for them, so they need Lexicon v1.12 or newer with
+Multi Library and the Local API turned on.
+
+CI cannot run them, because they need the Lexicon app. Run them yourself when a change touches what the client sends to
+Lexicon or reads back, and after a new Lexicon release.
+
+One-time setup:
+
+1. In the Lexicon settings, under `Advanced`, turn on `Multi Library` and restart Lexicon when asked.
+2. Go to `File` > `Library` > `Manage libraries`, click `Add library`, enter a `Library name` (for example
+   `lexicon-python tests`) and click `Create library`. Leave it empty.
+
+Each run:
+
+1. Switch Lexicon to the test library in `File` > `Library`. Lexicon restarts to open it.
+2. Run `make run-integration-tests`.
+3. Switch back to your own library (`Main Library`, unless you renamed it) the same way.
+
+The first run shows Lexicon's popup asking to allow the app "lexicon-python integration tests"; allow it. The tests wait
+up to a minute for the answer. Lexicon keeps approvals outside the libraries, so later runs do not ask again.
+
+Before the first test, the harness checks that the open library has no tracks, archived ones included. If it finds any,
+cannot reach Lexicon, or cannot complete the check, it stops the run with one message that says what it found, and
+nothing is written. It never switches libraries, quits or launches Lexicon, or touches Lexicon's files.
+
+The harness deletes the playlists, tags and tag categories the tests create, found by name (playlists and tags starting
+with `IntTest`, tag categories starting with `Integration`), before the first test and again after the last one. After
+the last one it also deletes every track. The end cleanup runs when tests fail or the run is interrupted with Ctrl-C; if
+it fails, the run ends with an error that lists what was left. A run that is killed outright can leave tracks behind,
+and the next run then refuses to start: delete them in Lexicon, in the test library.
 
 ### Linting and Formatting
 
@@ -558,10 +584,11 @@ The ruff version is pinned in `.pre-commit-config.yaml`; bump it when CI bumps t
 
 GitHub Actions runs on every push to `main` and on pull requests targeting those branches. The pipeline includes:
 
-- **Tests** across Python 3.9, 3.10, 3.11, and 3.12
+- **Unit tests** across Python 3.10, 3.11, 3.12, 3.13, and 3.14
 - **Lint and format checks** via ruff on Python 3.12
 
-Before opening a PR, make sure `make test` passes locally.
+CI does not run the integration tests. Before opening a PR, make sure `make test` passes locally, and run the
+[integration tests](#integration-tests) if the change touches what the client sends to Lexicon or reads back.
 
 ### Pull Requests
 

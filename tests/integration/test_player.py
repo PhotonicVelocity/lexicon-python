@@ -60,6 +60,14 @@ def test_control_uses_deckconnect_names(lexicon):
     assert lexicon.control("Direct2Cdj_LoadDeck", deckNumber=1) is False
 
 
+def test_control_accepts_an_action_from_the_1_12_5_spec(lexicon):
+    """The spec published with Lexicon 1.12.5 added MusicPlayer_StopPreview.
+
+    With no preview playing the action does nothing, but the name is accepted.
+    """
+    assert lexicon.control("MusicPlayer_StopPreview") is True
+
+
 def test_client_sends_its_app_name(lexicon):
     """The fixture's client is let in under its own app name."""
     assert lexicon.app_name == "lexicon-python integration tests"

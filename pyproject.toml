@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lexicon-python"
-version = "0.5.1"
+version = "0.5.2"
 description = "Python client for the Lexicon DJ API"
 readme = "README.md"
 license = "MIT"
@@ -40,7 +40,7 @@ package-dir = {"" = "src"}
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-  "integration: integration tests requiring a running Lexicon instance",
+  "integration: integration tests; need Lexicon v1.12+ running with an empty test library open (see README)",
 ]
 addopts = "-m 'not integration'"
 

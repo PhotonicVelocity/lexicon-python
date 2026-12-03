@@ -2102,6 +2102,8 @@ components:
         - MusicPlayer_Previous
         - MusicPlayer_TogglePlay
         - MusicPlayer_Eject
+        - MusicPlayer_PreviewSelected
+        - MusicPlayer_StopPreview
         - MusicPlayer_ToggleQuantize
         - MusicPlayer_ToggleActiveLoops
         - MusicPlayer_Cue
@@ -2260,6 +2262,23 @@ components:
         - MusicPlayer_AddAndApplyCueTemplate14
         - MusicPlayer_AddAndApplyCueTemplate15
         - MusicPlayer_AddAndApplyCueTemplate16
+        - MusicPlayer_ResetCueWithCueTemplate
+        - MusicPlayer_ResetCueWithCueTemplate1
+        - MusicPlayer_ResetCueWithCueTemplate2
+        - MusicPlayer_ResetCueWithCueTemplate3
+        - MusicPlayer_ResetCueWithCueTemplate4
+        - MusicPlayer_ResetCueWithCueTemplate5
+        - MusicPlayer_ResetCueWithCueTemplate6
+        - MusicPlayer_ResetCueWithCueTemplate7
+        - MusicPlayer_ResetCueWithCueTemplate8
+        - MusicPlayer_ResetCueWithCueTemplate9
+        - MusicPlayer_ResetCueWithCueTemplate10
+        - MusicPlayer_ResetCueWithCueTemplate11
+        - MusicPlayer_ResetCueWithCueTemplate12
+        - MusicPlayer_ResetCueWithCueTemplate13
+        - MusicPlayer_ResetCueWithCueTemplate14
+        - MusicPlayer_ResetCueWithCueTemplate15
+        - MusicPlayer_ResetCueWithCueTemplate16
         - MusicPlayer_LoopDouble
         - MusicPlayer_LoopHalve
         - MusicPlayer_LoopCreate
@@ -2295,6 +2314,34 @@ components:
         - TrackBrowser_TagLookup
         - TrackBrowser_TagWriter
         - TrackBrowser_MixableTracks
+        - GhostCurator_ToggleFollow
+        - GhostCurator_ToggleOverlay
+        - GhostCurator_UseSuggestion1
+        - GhostCurator_UseSuggestion2
+        - GhostCurator_UseSuggestion3
+        - GhostCurator_RollDice
+        - GhostCurator_SelectDeck
+        - GhostCurator_SelectDeck1
+        - GhostCurator_SelectDeck2
+        - GhostCurator_SelectDeck3
+        - GhostCurator_SelectDeck4
+        - GhostCurator_NextDeck
+        - GhostCurator_PreviousDeck
+        - GhostCurator_SetEnergyDirection
+        - GhostCurator_SetEnergyDirection_Up
+        - GhostCurator_SetEnergyDirection_Flat
+        - GhostCurator_SetEnergyDirection_Down
+        - GhostCurator_SetEnergyDirection_Any
+        - GhostCurator_SetMinRating
+        - GhostCurator_SetMinRating0
+        - GhostCurator_SetMinRating1
+        - GhostCurator_SetMinRating2
+        - GhostCurator_SetMinRating3
+        - GhostCurator_SetMinRating4
+        - GhostCurator_SetMinRating5
+        - GhostCurator_SwitchMode
+        - GhostCurator_ToggleQuickTag
+        - GhostCurator_LoadSuggestion
         - TrackBrowser_Relocate
         - TrackBrowser_OpenFolder
         - TrackBrowser_SendToNewPlaylist
@@ -2369,16 +2416,25 @@ components:
         - Beatport_TabsCharts
         - Beatport_TabsMyBeatport
         - Beatport_TabsMyCart
-        - Direct2Cdj_LoadDeck
-        - Direct2Cdj_LoadEmptyDeck
-        - Direct2Cdj_LoadDeck1
-        - Direct2Cdj_LoadDeck2
-        - Direct2Cdj_LoadDeck3
-        - Direct2Cdj_LoadDeck4
-        - Direct2Cdj_LoadDeck5
-        - Direct2Cdj_LoadDeck6
-        - Direct2Cdj_LoadDeck7
-        - Direct2Cdj_LoadDeck8
+        - DeckConnect_LoadDeck
+        - DeckConnect_LoadEmptyDeck
+        - DeckConnect_LoadDeck1
+        - DeckConnect_LoadDeck2
+        - DeckConnect_LoadDeck3
+        - DeckConnect_LoadDeck4
+        - DeckConnect_LoadDeck5
+        - DeckConnect_LoadDeck6
+        - DeckConnect_LoadDeck7
+        - DeckConnect_LoadDeck8
+        - DeckConnect_FindDeckTrack
+        - DeckConnect_FindDeckTrack1
+        - DeckConnect_FindDeckTrack2
+        - DeckConnect_FindDeckTrack3
+        - DeckConnect_FindDeckTrack4
+        - DeckConnect_FindDeckTrack5
+        - DeckConnect_FindDeckTrack6
+        - DeckConnect_FindDeckTrack7
+        - DeckConnect_FindDeckTrack8
         - AudioAnalyzer_Analyze
         - PluginRunActionByName
       description: |
@@ -2393,10 +2449,18 @@ components:
         - `MusicPlayer_Hotcue` - Creates or jumps to a hot cue. Parameter `index` as integer, starting at 0
         - `MusicPlayer_CreateHotcue`, `MusicPlayer_DeleteHotcue`, `MusicPlayer_MoveHotcue`, `MusicPlayer_ToggleMemoryCue` - Parameter `index` as integer, starting at 0
         - `MusicPlayer_ApplyCueTemplate`, `MusicPlayer_AddAndApplyCueTemplate` - Apply cue template. Parameter `index` as integer, starting at 0
+        - `MusicPlayer_ResetCueWithCueTemplate` - Deletes the cue with the cue template's name and sets it again at the current position, in the same slot (sets a new cue when there is none). Parameter `index` as integer, starting at 0
         - `MusicPlayer_JumpBeats` - Jumps x beats. Parameter `beats` as positive or negative integer
         - `MusicPlayer_JumpSeconds` - Jumps x seconds. Parameter `seconds` as positive or negative number
         - `MusicPlayer_LoopCreate` - Turns the current cue into a loop. Parameter `beats`, the loop length in beats
         - `Application_SetRating` - Set rating of the selected tracks. Parameter `amount` from 0 to 5
+        - `GhostCurator_SelectDeck` - Selects a deck in Ghost Curator, so the page and the overlay show its suggestions. Parameter `deckNumber`, the deck number in the DJ app or player (starting at 1). Nothing happens when that deck is not followed
+        - `GhostCurator_NextDeck`, `GhostCurator_PreviousDeck` - Selects the next or previous deck, wrapping around
+        - `GhostCurator_SetEnergyDirection` - Sets the energy direction rule. Parameter `direction`: `Any`, `Up`, `Flat` or `Down`
+        - `GhostCurator_SetMinRating` - Sets the minimum rating of the suggestions. Parameter `amount` from 0 to 5, where 0 switches the rating rule off
+        - `GhostCurator_SwitchMode` - Switches between My rules and DJ picks. Optional parameter `mode`: `manual` or `crowd`. Without it, it switches to the other one. DJ picks asks to share your library first, if you have not done that
+        - `GhostCurator_ToggleQuickTag` - Turns a tag chip of the quick rules on or off. Parameter `tagId`, the tag ID
+        - `GhostCurator_LoadSuggestion` - Loads a suggestion of the selected deck onto a deck. Parameters `index` (starting at 0) and `deckNumber` (the deck number, starting at 1)
         - `Application_SetEnergy`, `Application_SetDanceability`, `Application_SetPopularity`, `Application_SetHappiness` - Set that field of the selected tracks. Parameter `amount` from 0 to 10
         - `Application_SetColor` - Set color of the selected tracks. Parameter `color`, see the Color enum for values, or `null` to remove the color
         - `Application_Tags_AddShortcut` - Adds the Custom Tags assigned to tag shortcut `amount` to the selected tracks. Parameter `amount` as integer from 1 to 20
@@ -2409,8 +2473,9 @@ components:
           - `analyzeKey`, `analyzeBeatgrid`, `analyzeWaveform`, `analyzeEnergy`, `doNotOverwrite` - booleans. One you leave out uses the setting from the Analyze dialog, and none of them are stored
           - `tempoRange` - string `"<min>_<max>"`, such as `"88_175"`. Unlike the booleans this is stored as the Lexicon analysis setting, so it applies to later analysis too. The Analyze dialog offers `0_300` (any), `58_115`, `68_135`, `78_155`, `88_175`, `98_195`, `128_255` and `180_300`
           `TrackBrowser_Analyze` opens the Analyze dialog instead
-        - `Direct2Cdj_LoadDeck` - Loads the one track selected in the track browser onto a player. Parameter `deckNumber`, the player number. Needs a connected Direct2CDJ player
-        - `Direct2Cdj_LoadEmptyDeck` - Loads the track in the Lexicon player onto the first Direct2CDJ player that is not playing
+        - `DeckConnect_LoadDeck` - Loads the one track selected in the track browser onto a deck, like dropping it on the deck's card in the deck bar. Parameter `deckNumber`, the deck number (starting at 1): a DeckConnect player, or a deck of the DJ app Ghost Curator follows. Nothing happens when the deck bar has no such deck. `DeckConnect_LoadDeck1` to `DeckConnect_LoadDeck8` do the same for one deck, without parameters
+        - `DeckConnect_LoadEmptyDeck` - Loads the track in the Lexicon player onto the first DeckConnect player that is not playing
+        - `DeckConnect_FindDeckTrack` - Shows the track on a deck in the track browser and selects it, like clicking the deck's track title in the deck bar. Parameter `deckNumber`, the deck number (starting at 1): a DeckConnect player, or a deck of the DJ app Ghost Curator follows. Nothing happens for an empty deck or a track that is not in the library. `DeckConnect_FindDeckTrack1` to `DeckConnect_FindDeckTrack8` do the same for one deck, without parameters
         - `PluginRunActionByName` - Runs a plugin action. Parameters `pluginName` and `pluginActionName`
         - `PluginRunAction_<pluginId>:<actionId>` - Runs a plugin action by ID. Both IDs are part of the action itself, for example `PluginRunAction_myplugin:myaction`, so it is not in the enum
 
@@ -2422,6 +2487,8 @@ components:
         - `MusicPlayer_TempomarkerRemove` - Delete current marker
         - `MusicPlayer_TempomarkerDoubleBpm` - Double current marker BPM
         - `MusicPlayer_TempomarkerHalveBpm` - Halve current marker BPM
+        - `MusicPlayer_PreviewSelected` - Plays a preview of the track selected in the track browser, like clicking its waveform, from the start of the track. In the Beatport table it starts at the beginning of the track's preview sample. It plays as long as the Preview duration setting, and pauses the Lexicon player without loading the track into it
+        - `MusicPlayer_StopPreview` - Stops a playing preview, like the Escape key
 
         `MusicPlayer_TempomarkerMoveGridLeft`, `MusicPlayer_TempomarkerMoveGridRight`, `MusicPlayer_TempomarkerIncreaseBpm` and `MusicPlayer_TempomarkerDecreaseBpm` only work as a hotkey. The API accepts them and does nothing.
 

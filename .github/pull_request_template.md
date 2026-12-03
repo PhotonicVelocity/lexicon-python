@@ -17,7 +17,9 @@
 
 <!-- Describe the tests you ran and how to verify your changes -->
 
-- [ ] Tests pass locally
+- [ ] Tests pass locally (`make test`)
+- [ ] Integration tests pass against an empty Lexicon test library (`make run-integration-tests`; needed when the change
+      touches what the client sends to Lexicon or reads back, see "Integration tests" in the README)
 - [ ] Added/updated tests for new functionality
 - [ ] Manual testing completed
 
