@@ -16,6 +16,7 @@ tags:
 - name: Custom Tag
 - name: Control
 - name: Music Player
+- name: Actions
 - name: Authentication
 paths:
   "/auth/pair":
@@ -133,6 +134,9 @@ paths:
 
 
         Send `selected` as `id` to edit the tracks selected in Lexicon instead, such as giving whatever the user has selected 5 stars. Every selected track gets the edits, and a relative edit counts from each track's own value. The response then also holds `tracks`, all edited tracks in the order Lexicon shows them, with `track` being the first of them. When no track is selected the request fails with error code `113` and nothing changes.
+
+
+        `incoming` and `archived` can be edited too, as `true` or `false`. Setting `incoming` to `false` only takes the track off the Incoming page: unlike the Done button it does not move the file to your target folder. Use `POST /incoming/done` for that.
 
 
         Click the dropdown below to see examples for the full body of a request.
@@ -387,10 +391,45 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
 
+    patch:
+      tags:
+      - Track
+      summary: Edits several tracks the same way
+      description: >
+        Starting in Lexicon v1.12.11. The same edits as `PATCH /track`, on every track in `ids`, checked the same way. A relative edit such as `"+1"` counts from each track's own value. When one of the tracks does not exist the request fails with error code `100` and no track is changed; bad input fails before any track is changed too.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ids
+                - edits
+              properties:
+                ids:
+                  type: array
+                  maxItems: 10000
+                  items:
+                    type: integer
+                  example: [12, 7]
+                edits:
+                  type: object
+                  description: The fields to change, as in PATCH /track
+                  example:
+                    rating: 5
+      responses:
+        '200':
+          description: Successful operation. data.tracks holds the edited tracks.
+        '400':
+          $ref: '#/components/responses/Error'
+
     delete:
       tags:
       - Track
       summary: Deletes one track or more in the Lexicon library
+      description: >
+        Removes the tracks from the library like Delete in Lexicon: the files stay on disk, the user can undo it in the undo history, and the tracks' cloud backup links are removed. Starting in Lexicon v1.12.11 (before that it left no undo entry).
       requestBody:
         required: true
         content:
@@ -950,6 +989,13 @@ paths:
                   type: integer
                   description: The position (index) of the Custom Tag in its Custom Tag category
                   example: 0
+                shortcut:
+                  type: integer
+                  nullable: true
+                  minimum: 1
+                  maximum: 100
+                  description: The Custom Tag's shortcut number, used by the Add shortcut tag hotkeys. null removes it. Starting in Lexicon v1.12.11
+                  example: 3
 
       responses:
         '200':
@@ -1162,6 +1208,14 @@ paths:
                 parameters:
                   type: object
                   description: Depends on the action. See Control Action schema for available parameters
+                release:
+                  type: boolean
+                  description: >
+                    Ends a press-and-hold action, the way a key going up ends its hotkey. `MusicPlayer_Cue` and
+                    `MusicPlayer_Hotcue` hold: on a stopped track they play from the cue for as long as the key is
+                    down, then go back to it. Send the press, then the same action and parameters with `release: true`
+                    when your button is let go. Without a release the cue keeps playing until the same action is sent
+                    again. A release with nothing held does nothing. Since Lexicon 1.12.11
             examples:
               setEnergy:
                 summary: Set energy
@@ -1175,6 +1229,11 @@ paths:
                   action: MusicPlayer_Hotcue
                   parameters:
                     index: 0
+              cueRelease:
+                summary: Let go of Cue
+                value:
+                  action: MusicPlayer_Cue
+                  release: true
               load:
                 summary: Load a track into the player
                 value:
@@ -1251,6 +1310,1780 @@ paths:
                         type: array
                         items:
                           $ref: "#/components/schemas/Track"
+
+
+
+
+
+
+  # BEGIN GENERATED: registry actions (npm run api-docs:actions in lexicon, do not edit by hand)
+  /task:
+    get:
+      tags:
+        - Actions
+      summary: Get a task started by a long-running action
+      description: 'A task a long-running action started: its state (running, done, failed or canceled), progress from 0 to 1, and when done its result. Tasks are kept for an hour after they finish.'
+      parameters:
+        - in: query
+          name: id
+          required: true
+          description: The taskId a long-running action answered with
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: string
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags:
+        - Actions
+      summary: Cancel a running task
+      description: Cancels a running task. What the task already did stays done.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  description: The taskId to cancel
+                  type: string
+              required:
+                - id
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /watch-folder/scan:
+    post:
+      tags:
+        - Actions
+      summary: Scan the watch folder for new tracks
+      description: 'Scans the watch folder once, like the Refresh link on the Incoming page. Audio files that are not in your library yet are imported as incoming tracks, each once it has finished writing (a few seconds). The response comes as soon as the folder has been read; read the new tracks with GET /tracks and a source of incoming. Fails with 115 when no watch folder is set or it cannot be read, and with 114 when the plan does not include the watch folder.'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /incoming/done:
+    post:
+      tags:
+        - Actions
+      summary: Mark incoming tracks done
+      description: |-
+        Takes incoming tracks off the Incoming page, like the Done buttons. With a target folder set in the watch folder options, each file is first moved and renamed into it; a track whose file could not be moved stays incoming. Tracks that are being analyzed stay incoming too.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). Without either, on the whole library.
+        Only incoming tracks are changed; others are skipped and counted in `skippedCount`.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                moveFiles:
+                  description: 'Move and rename the files into the target folder when one is set, like the Done button. False only takes the tracks off the Incoming page'
+                  default: true
+                  type: boolean
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /statistics:
+    get:
+      tags:
+        - Actions
+      summary: Get the library statistics
+      description: 'What the Statistics page shows, as numbers: for the whole library, or for playlists (a folder brings the playlists below it). Every statistic the page has is in the answer, under the keys of statistics. Options the page has a setting for use that setting unless given.'
+      parameters:
+        - in: query
+          name: playlistIds
+          required: false
+          description: 'Statistics for these playlists only. Without it, for the whole library'
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: array
+            items:
+              type: integer
+              minimum: 0
+            minItems: 1
+            uniqueItems: true
+          style: form
+          explode: true
+        - in: query
+          name: healthCheckFields
+          required: false
+          description: 'The fields a healthy track has filled in. Default: as set on the Statistics page'
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: array
+            items:
+              type: string
+              enum:
+                - tempomarkers
+                - cuepoints
+                - tags
+                - key
+                - energy
+                - popularity
+                - happiness
+                - danceability
+                - color
+                - genre
+                - rating
+                - year
+            uniqueItems: true
+          style: form
+          explode: true
+        - in: query
+          name: yearRange
+          required: false
+          description: 'Years back for the year distribution, -1 for every year. Default: as set on the Statistics page'
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: integer
+            enum:
+              - -1
+              - 5
+              - 10
+              - 20
+              - 30
+              - 40
+        - in: query
+          name: durationLimitMinutes
+          required: false
+          description: 'Longest track in the duration distribution in minutes, -1 for no limit. Default: as set on the Statistics page'
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: integer
+            enum:
+              - 5
+              - 10
+              - 15
+              - 30
+              - 60
+              - -1
+        - in: query
+          name: customTagCategoryId
+          required: false
+          description: 'Custom tag category for the custom tag distribution, null for every category. Default: as set on the Statistics page'
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: integer
+            minimum: 0
+            nullable: true
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /broken-tracks/scan:
+    post:
+      tags:
+        - Actions
+      summary: Find tracks with missing or damaged files
+      description: |-
+        Finds tracks whose file is missing, like Find broken tracks. With corrupt, also files that are damaged, which takes much longer.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                corrupt:
+                  description: Also decode every file to find damaged ones. Takes much longer
+                  default: false
+                  type: boolean
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /broken-tracks/delete:
+    post:
+      tags:
+        - Actions
+      summary: Remove broken tracks from the library
+      description: |-
+        Removes tracks from the library, like Delete from library on the Find broken tracks results. With deleteFiles, a file that still exists (a damaged track) is deleted from disk too.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Deletes files from disk. This cannot be undone.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deleteFiles:
+                  description: Also delete the files that still exist from disk. Cannot be undone
+                  type: boolean
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              required:
+                - deleteFiles
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /unused-files/scan:
+    post:
+      tags:
+        - Actions
+      summary: Find files that are not in the library
+      description: |-
+        Files in a folder that are not in your library, like Find unused files.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                folder:
+                  description: 'The folder to look in, with its subfolders'
+                  type: string
+                extensions:
+                  description: 'File extensions for extensionMode include or exclude, e.g. ["mp3", "wav"]'
+                  default: []
+                  type: array
+                  items:
+                    type: string
+                extensionMode:
+                  default: all
+                  type: string
+                  enum:
+                    - all
+                    - include
+                    - exclude
+              required:
+                - folder
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /unused-files/delete:
+    post:
+      tags:
+        - Actions
+      summary: Delete files that are not in the library
+      description: |-
+        Deletes files from disk, like Delete from computer on the Find unused files results. A path of a track in your library is refused.
+        Deletes files from disk. This cannot be undone.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paths:
+                  description: 'Absolute paths, as unused-files/scan returned them'
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  uniqueItems: true
+                removeEmptyFolders:
+                  description: Also delete folders that are empty afterwards
+                  default: false
+                  type: boolean
+              required:
+                - paths
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /genres:
+    get:
+      tags:
+        - Actions
+      summary: Get every genre with its track count
+      description: Every genre in the library with its track count.
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /genres/rename:
+    post:
+      tags:
+        - Actions
+      summary: Rename or clear genres
+      description: |-
+        Renames genres across the whole library, or clears them with a to of null, like Genre cleanup. Can be undone in Lexicon.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                from:
+                  description: 'The genres to rename, exactly as they are written'
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  uniqueItems: true
+                to:
+                  description: 'The new genre, or null to clear the genre'
+                  type: string
+                  minLength: 1
+                  nullable: true
+              required:
+                - from
+                - to
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /artists:
+    get:
+      tags:
+        - Actions
+      summary: Get every artist name with its track count
+      description: 'Every artist name in the chosen fields with its track count, like Artist cleanup.'
+      parameters:
+        - in: query
+          name: fields
+          required: false
+          description: 'The fields to read or change. Default: the fields chosen in Artist cleanup options'
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: array
+            items:
+              type: string
+              enum:
+                - artist
+                - remixer
+                - producer
+                - composer
+                - lyricist
+            minItems: 1
+            uniqueItems: true
+          style: form
+          explode: true
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /artists/rename:
+    post:
+      tags:
+        - Actions
+      summary: Rename or remove artist names
+      description: |-
+        Renames artist names in the chosen fields across the whole library, or removes them with a to of null. Can be undone in Lexicon.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                from:
+                  description: 'The names to rename, exactly as they are written'
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  uniqueItems: true
+                to:
+                  description: 'The new name, or null to remove the names'
+                  type: string
+                  minLength: 1
+                  nullable: true
+                fields:
+                  description: 'The fields to read or change. Default: the fields chosen in Artist cleanup options'
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - artist
+                      - remixer
+                      - producer
+                      - composer
+                      - lyricist
+                  minItems: 1
+                  uniqueItems: true
+              required:
+                - from
+                - to
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /history:
+    get:
+      tags:
+        - Actions
+      summary: Get the DJ history sets
+      description: 'The DJ history sets in Lexicon, newest first.'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /history/session:
+    get:
+      tags:
+        - Actions
+      summary: Get one history set with its tracks
+      description: 'One history set with its tracks in play order. libraryTrackId is the matching track in your library, null when there is none.'
+      parameters:
+        - in: query
+          name: id
+          required: true
+          description: The session id from GET /history
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /tracks/analyze:
+    post:
+      tags:
+        - Actions
+      summary: Analyze tracks
+      description: |-
+        Analyzes tracks like the Analyze dialog. An option that is not given uses what the dialog was last set to. Waits behind analyses that started earlier.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                beatgrid:
+                  description: BPM and beatgrid
+                  type: boolean
+                key:
+                  type: boolean
+                energy:
+                  type: boolean
+                waveform:
+                  type: boolean
+                keepExisting:
+                  description: Do not overwrite values a track already has
+                  type: boolean
+                tempoRange:
+                  description: 'BPM range as min_max, e.g. 98_195. Changes the BPM range setting, like the dialog does'
+                  type: string
+                beatgridMode:
+                  description: 'Beatgrid type: static (one BPM), fluid (follows tempo changes) or auto (picks per track)'
+                  type: string
+                  enum:
+                    - auto
+                    - static
+                    - fluid
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /tracks/generate-cues:
+    post:
+      tags:
+        - Actions
+      summary: Generate cue points with a template
+      description: |-
+        Generates cue points like the Cue Point Generator: with a saved template by name, with settings of your own (the shape GET /templates returns), or with the template used last when neither is given. Tracks it cannot work on (streaming, too short, missing file) are left out.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                template:
+                  description: 'Name of a saved Cue Point Generator template (GET /templates). Default: the one used last'
+                  type: string
+                settings:
+                  description: 'Settings of your own instead of a saved template, in the shape GET /templates returns'
+                  type: object
+                  properties:
+                    overwrite:
+                      description: Replace the cue points a track already has
+                      type: boolean
+                    startCueBehavior:
+                      description: 'Where the Intro cue goes: atFirstBeat (where the generator finds it), atExistingCue or atZero'
+                      type: string
+                      enum:
+                        - atFirstBeat
+                        - atExistingCue
+                        - atZero
+                    keepCuePositions:
+                      type: boolean
+                    enableCustomAnchors:
+                      type: boolean
+                    combinedIntroCue:
+                      description: 'Every track gets an Intro cue, on its Mix In point or at 0:00 when it has no intro'
+                      type: boolean
+                    rows:
+                      description: 'The cue rows, as a saved template has them (GET /templates)'
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          checked:
+                            type: boolean
+                          markerType:
+                            type: string
+                            enum:
+                              - intro
+                              - mix_in
+                              - normal
+                              - drop
+                              - second_drop
+                              - breakdown
+                              - second_breakdown
+                              - outro
+                              - lastbeat
+                              - emergency_loop
+                              - start
+                          label:
+                            type: string
+                          beatsOffset:
+                            type: number
+                          position:
+                            type: string
+                            enum:
+                              - after
+                              - before
+                          anchor:
+                            type: string
+                            enum:
+                              - intro
+                              - mix_in
+                              - normal
+                              - drop
+                              - second_drop
+                              - breakdown
+                              - second_breakdown
+                              - outro
+                              - lastbeat
+                              - emergency_loop
+                              - start
+                          loopDuration:
+                            type: number
+                          name:
+                            type: string
+                          cueType:
+                            type: string
+                            enum:
+                              - hotcue
+                              - loop_hot
+                              - loop_active
+                              - memory_cue
+                              - memory_cue_loop
+                          color:
+                            type: string
+                            enum:
+                              - red_dark
+                              - red
+                              - red_light
+                              - red_orange
+                              - orange
+                              - beige
+                              - yellow_dark
+                              - yellow
+                              - lime
+                              - green_light
+                              - green
+                              - green_dark
+                              - teal
+                              - aqua
+                              - aqua_dark
+                              - blue_light
+                              - blue
+                              - blue_dark
+                              - blue_violet
+                              - violet
+                              - violet_light
+                              - magenta
+                              - magenta_dark
+                              - magenta_red
+                              - grey_light
+                              - grey_dark
+                              - black
+                              - white
+                        required:
+                          - checked
+                          - markerType
+                          - name
+                          - cueType
+                          - color
+                  required:
+                    - overwrite
+                    - keepCuePositions
+                    - enableCustomAnchors
+                    - rows
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /templates:
+    get:
+      tags:
+        - Actions
+      summary: Get the saved templates of a tool
+      description: 'The saved templates of a tool, with their settings, and the name of the one used last. Read-only: templates are made and changed in Lexicon. type cue-generator lists the Cue Point Generator templates that POST /tracks/generate-cues takes by name.'
+      parameters:
+        - in: query
+          name: type
+          required: true
+          description: 'Which tool: cue-generator'
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: string
+            enum:
+              - cue-generator
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /tracks/move:
+    post:
+      tags:
+        - Actions
+      summary: Move and/or rename track files
+      description: |-
+        Moves the files of tracks into a folder and/or renames them with a pattern, like Send to > Move/Rename files. The library follows the files. Streaming tracks and missing files are left out.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                folder:
+                  description: Folder to move the files into. null renames them where they are
+                  default: null
+                  type: string
+                  nullable: true
+                renamePattern:
+                  description: 'Rename the files with this pattern, e.g. "%title% - %artist%". null keeps their names'
+                  default: null
+                  type: string
+                  nullable: true
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /macros:
+    get:
+      tags:
+        - Actions
+      summary: Get the macros
+      description: 'The library''s macros with their steps. problems lists the steps that would stop a macro, which Lexicon shows as needing attention.'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /macros/run:
+    post:
+      tags:
+        - Actions
+      summary: Run a macro on tracks
+      description: |-
+        Runs a macro on tracks. A macro that is switched off is refused. The steps run in order; the first one that fails stops the macro, and what was done before it stays done (one undo entry in Lexicon).
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  description: The macro id from GET /macros
+                  type: integer
+                  minimum: 0
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              required:
+                - id
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /recipes/apply:
+    post:
+      tags:
+        - Actions
+      summary: Run a recipe on tracks
+      description: |-
+        Runs a Track Editor recipe on tracks. settings names the recipe's options; a wrong name is refused with the names it takes. Can be undone in Lexicon when the recipe can be.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recipe:
+                  description: 'The recipe, e.g. CasingTitle or StringReplace'
+                  type: string
+                  enum:
+                    - CasingUpper
+                    - CasingLower
+                    - CasingTitle
+                    - CasingSentence
+                    - CuesRemove
+                    - CuesShift
+                    - CuesChangeColors
+                    - CuesQuantize
+                    - CuesHalfDoubleBpm
+                    - CuesFindReplace
+                    - CuesSort
+                    - CuesReplaceName
+                    - CuesRemoveName
+                    - CuesRemoveByLabel
+                    - BeatgridRemove
+                    - BeatgridRound
+                    - BeatgridQuantize
+                    - BeatgridFitBpmRange
+                    - FieldCopy
+                    - FieldMove
+                    - FieldMerge
+                    - FieldPrefix
+                    - FieldSuffix
+                    - FieldSwap
+                    - FieldSplit
+                    - StringReplace
+                    - StringRemove
+                    - StringRemoveBetween
+                    - StringChangeExtension
+                    - StringConcat
+                    - StringExtractText
+                    - StringSlugify
+                    - NumberDelta
+                    - TagsImportFromText
+                    - TagsAdd
+                    - TagsRemove
+                    - TagsReplace
+                    - TagsClear
+                    - LexiconMarkIncoming
+                    - DateFromFilesystem
+                    - PlaylistRemoveFromAll
+                    - CuesChangeActiveLoop
+                settings:
+                  description: 'Its settings by name, e.g. { "string": "(Original Mix)", "string2": "", "field": "title" } for StringReplace. A wrong name is refused with the names it takes. The casing recipes take a list of fields too, e.g. { "field": ["title", "artist"] }'
+                  default: {}
+                  type: object
+                  properties: {}
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              required:
+                - recipe
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /smart-fixes/apply:
+    post:
+      tags:
+        - Actions
+      summary: Run a smart fix on tracks
+      description: |-
+        Runs a smart fix on tracks, like Scan then Confirm on the Smart Fixes page. Options that are not given use what the page is set to. Tracks the page was told to ignore for this fix are left alone. Can be undone in Lexicon.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). Without either, on the whole library.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fix:
+                  type: string
+                  enum:
+                    - title-case
+                    - replace-with-space
+                    - replace-encoded
+                    - extract-artist
+                    - extract-remixer
+                    - extract-mix
+                    - remove-garbage
+                    - remove-promotional-text
+                    - remove-number-prefix
+                    - remove-urls
+                    - add-mix-parentheses
+                    - remove-common-text
+                options:
+                  description: The fix's options by name. Missing ones use what the Smart Fixes page is set to
+                  default: {}
+                  type: object
+                  properties: {}
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              required:
+                - fix
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /tracks/write-tags:
+    post:
+      tags:
+        - Actions
+      summary: Write tags to the files
+      description: |-
+        Writes the values in Lexicon into the files, like Write tags. Without fields, the ones ticked in the dialog.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fields:
+                  description: 'The fields to write. Default: the ones ticked in the Write tags dialog'
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - title
+                      - artist
+                      - albumTitle
+                      - label
+                      - remixer
+                      - mix
+                      - composer
+                      - producer
+                      - grouping
+                      - lyricist
+                      - comment
+                      - key
+                      - genre
+                      - bpm
+                      - rating
+                      - color
+                      - year
+                      - duration
+                      - bitrate
+                      - playCount
+                      - location
+                      - lastPlayed
+                      - dateAdded
+                      - dateModified
+                      - sizeBytes
+                      - sampleRate
+                      - fileType
+                      - fileName
+                      - trackNumber
+                      - energy
+                      - danceability
+                      - popularity
+                      - happiness
+                      - extra1
+                      - extra2
+                  minItems: 1
+                  uniqueItems: true
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /tracks/reload-tags:
+    post:
+      tags:
+        - Actions
+      summary: Reload tags from the files
+      description: |-
+        Reads the given fields from the files again and overwrites Lexicon's values, like Reload tags.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fields:
+                  description: The fields to read from the files
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - title
+                      - artist
+                      - albumTitle
+                      - label
+                      - remixer
+                      - mix
+                      - composer
+                      - producer
+                      - grouping
+                      - lyricist
+                      - comment
+                      - key
+                      - genre
+                      - bpm
+                      - rating
+                      - color
+                      - year
+                      - duration
+                      - bitrate
+                      - playCount
+                      - location
+                      - lastPlayed
+                      - dateAdded
+                      - dateModified
+                      - sizeBytes
+                      - sampleRate
+                      - fileType
+                      - fileName
+                      - trackNumber
+                      - energy
+                      - danceability
+                      - popularity
+                      - happiness
+                      - extra1
+                      - extra2
+                  minItems: 1
+                  uniqueItems: true
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              required:
+                - fields
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /tracks/tag-lookup:
+    post:
+      tags:
+        - Actions
+      summary: Look up missing tags online
+      description: |-
+        Looks up missing tags online for tracks, like the Search of Find tags & album art. Each option not given uses what the dialog was last set to.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                find:
+                  description: 'What to look up. Default: what is ticked in the dialog'
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - year
+                      - album
+                      - label
+                      - energy
+                      - danceability
+                      - popularity
+                      - happiness
+                      - genre
+                      - coverart
+                  minItems: 1
+                  uniqueItems: true
+                overwrite:
+                  description: 'Replace values a track already has. Default: as last set in the dialog'
+                  type: boolean
+                originalRelease:
+                  description: 'Use the original release of a track. Default: as last set in the dialog'
+                  type: boolean
+                dataSource:
+                  description: 'Where to look: sonovault or beatport. Default: as last set in the dialog'
+                  type: string
+                  enum:
+                    - sonovault
+                    - beatport
+                genreType:
+                  description: 'What the genre field gets. Default: as last set in the dialog'
+                  type: string
+                  enum:
+                    - mainGenre
+                    - allSubgenres
+                    - firstSubgenre
+                genreCustomTagMode:
+                  description: 'Which genres are added as Custom Tags. Default: as last set in the dialog'
+                  type: string
+                  enum:
+                    - allGenresAndSubgenres
+                    - firstGenreAndFirstSubgenre
+                    - allGenres
+                    - allSubgenres
+                    - onlyFirstGenre
+                    - onlyFirstSubgenre
+                    - doNotAdd
+                customTagOverwriteMode:
+                  description: 'What happens to the Custom Tags a track already has. Default: as last set in the dialog'
+                  type: string
+                  enum:
+                    - overwrite
+                    - append
+                    - ignore
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /tracks/archive:
+    post:
+      tags:
+        - Actions
+      summary: Archive tracks
+      description: |-
+        Archives tracks.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /tracks/unarchive:
+    post:
+      tags:
+        - Actions
+      summary: Take tracks out of the archive
+      description: |-
+        Takes tracks out of the archive.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /incoming/send:
+    post:
+      tags:
+        - Actions
+      summary: Send tracks to Incoming
+      description: |-
+        Puts tracks on the Incoming page, like Send to > Incoming.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /playlist/add-tracks:
+    post:
+      tags:
+        - Actions
+      summary: Add tracks to a playlist
+      description: |-
+        Adds tracks to the end of a playlist. Tracks already in it are not added twice.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Also available as a macro step.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                playlistId:
+                  description: 'A playlist, not a folder or smartlist'
+                  type: integer
+                  minimum: 0
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              required:
+                - playlistId
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /archive/scan:
+    post:
+      tags:
+        - Actions
+      summary: Find archived tracks to clean up
+      description: Archived tracks that match the Archive page's selection helper.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                archivedBefore:
+                  description: Only tracks archived at least this long ago
+                  default:
+                    amount: 0
+                    unit: days
+                  type: object
+                  properties:
+                    amount:
+                      type: integer
+                      minimum: 0
+                    unit:
+                      type: string
+                      enum:
+                        - days
+                        - weeks
+                        - months
+                        - years
+                  required:
+                    - amount
+                    - unit
+                  additionalProperties: false
+                withoutCuepoints:
+                  default: false
+                  type: boolean
+                withoutPlaylist:
+                  default: false
+                  type: boolean
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /archive/cleanup:
+    post:
+      tags:
+        - Actions
+      summary: Clean up archived tracks
+      description: |-
+        Removes archived tracks from the library like Cleanup selection on the Archive page, and deletes or moves their files first. Tracks that are not archived are left alone.
+        Works on the tracks in `trackIds`, or on every track in the playlists in `playlistIds` (a folder brings the playlists below it). One of the two is required.
+        Runs as a task: the response holds a `taskId` right away. Follow it with `GET /task` and cancel it with `DELETE /task`; the finished task holds the result.
+        Deletes files from disk. This cannot be undone.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                files:
+                  description: 'What happens to the files: Nothing, DeleteFromDisk (cannot be undone) or MoveToFolder'
+                  type: string
+                  enum:
+                    - Nothing
+                    - DeleteFromDisk
+                    - MoveToFolder
+                folder:
+                  description: The folder for MoveToFolder
+                  default: null
+                  type: string
+                  nullable: true
+                trackIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+                playlistIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                  minItems: 1
+                  uniqueItems: true
+              required:
+                - files
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      taskId:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+  /undo:
+    post:
+      tags:
+        - Actions
+      summary: Undo the last change
+      description: 'Undoes the newest entry in the undo history, like Undo last but without asking.'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  /playlist-occurrence:
+    get:
+      tags:
+        - Actions
+      summary: Find tracks by the number of playlists they are in
+      description: 'The tracks that are in exactly, at least or at most a number of playlists, like Playlist occurrence.'
+      parameters:
+        - in: query
+          name: amount
+          required: true
+          description: Number of playlists
+          schema:
+            description: !<tag:yaml.org,2002:js/undefined> ''
+            type: integer
+            minimum: 0
+        - in: query
+          name: matchType
+          required: false
+          schema:
+            default: exactly
+            type: string
+            enum:
+              - exactly
+              - at_least
+              - at_most
+            description: !<tag:yaml.org,2002:js/undefined> ''
+        - in: query
+          name: includeSmartlists
+          required: false
+          schema:
+            default: false
+            type: boolean
+            description: !<tag:yaml.org,2002:js/undefined> ''
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        '400':
+          $ref: '#/components/responses/Error'
+  # END GENERATED: registry actions
 
 components:
   securitySchemes:
@@ -2529,6 +4362,10 @@ components:
             - `111` - The file does not exist on disk
             - `112` - The root playlist cannot be changed or deleted
             - `113` - No track is selected in Lexicon, for an `id` of `selected`
+            - `114` - The user's plan does not include the feature this request needs. Starting in Lexicon v1.12.11
+            - `115` - There is no watch folder to scan: none is set, or it does not exist or cannot be read. Starting in Lexicon v1.12.11
+            - `116` - The task does not exist, or finished more than an hour ago. Starting in Lexicon v1.12.11
+            - `117` - The action exists but cannot be called through the API. Starting in Lexicon v1.12.11
 
     Track Sort:
       type: object

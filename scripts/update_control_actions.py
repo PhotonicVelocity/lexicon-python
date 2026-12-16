@@ -59,8 +59,20 @@ def with_legacy_names(names: list[str]) -> list[str]:
     return result
 
 
+class SpecLoader(yaml.SafeLoader):
+    """SafeLoader that reads past the JavaScript tags in the spec's generated block."""
+
+
+# The block of the spec that Lexicon generates (new with 1.12.11) has lines such as
+# `description: !<tag:yaml.org,2002:js/undefined> ''`, the tag js-yaml writes for a
+# JavaScript `undefined`. PyYAML's safe loader stops on a tag it does not know.
+SpecLoader.add_multi_constructor(
+    "tag:yaml.org,2002:js/", lambda loader, suffix, node: None
+)
+
+
 def main() -> None:
-    spec = yaml.safe_load(SPEC.read_text())
+    spec = yaml.load(SPEC.read_text(), Loader=SpecLoader)
     names = with_legacy_names(spec["components"]["schemas"]["Control Actions"]["enum"])
     OUTPUT.write_text(TEMPLATE.format(names="\n".join(f'    "{n}",' for n in names)))
     print(f"Wrote {len(names)} actions to {OUTPUT.relative_to(ROOT)}")
