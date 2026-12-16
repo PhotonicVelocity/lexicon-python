@@ -170,6 +170,55 @@ class ControlTests(unittest.TestCase):
 
         self.assertEqual(session.calls[0][3], {"action": action})
 
+    def test_release_is_sent_next_to_action_and_parameters(self):
+        client, session = make_client(FakeResponse(json_payload={}))
+
+        self.assertTrue(client.control("MusicPlayer_Hotcue", release=True, index=1))
+
+        self.assertEqual(
+            session.calls[0][3],
+            {
+                "action": "MusicPlayer_Hotcue",
+                "parameters": {"index": 1},
+                "release": True,
+            },
+        )
+
+    def test_release_is_not_sent_by_default(self):
+        # Lexicon 1.12.10 and older reject the key, even as false.
+        client, session = make_client(FakeResponse(json_payload={}))
+
+        client.control("MusicPlayer_Cue")
+        client.control("MusicPlayer_Cue", release=False)
+
+        self.assertEqual(session.calls[0][3], {"action": "MusicPlayer_Cue"})
+        self.assertEqual(session.calls[1][3], {"action": "MusicPlayer_Cue"})
+
+    def test_non_bool_release_is_not_sent_in_warn_mode(self):
+        client, session = make_client(FakeResponse(json_payload={}))
+
+        with self.assertLogs("lexicon.client", level="WARNING"):
+            self.assertFalse(client.control("MusicPlayer_Cue", release="yes"))  # type: ignore[arg-type]
+
+        self.assertEqual(session.calls, [])
+
+    def test_non_bool_release_raises_in_strict_mode(self):
+        client, session = make_client(FakeResponse(json_payload={}))
+
+        with self.assertRaises(ValueError):
+            client.control("MusicPlayer_Cue", release=1, validation="strict")  # type: ignore[arg-type]
+
+        self.assertEqual(session.calls, [])
+
+    def test_validation_off_sends_a_non_bool_release(self):
+        client, session = make_client(FakeResponse(json_payload={}))
+
+        client.control("MusicPlayer_Cue", release="yes", validation="off")  # type: ignore[arg-type]
+
+        self.assertEqual(
+            session.calls[0][3], {"action": "MusicPlayer_Cue", "release": "yes"}
+        )
+
     def test_action_list_includes_analyze_action(self):
         # tracks.analyze() posts this action directly, so the name has to stay valid.
         self.assertIn(ANALYZE_ACTION, CONTROL_ACTIONS)

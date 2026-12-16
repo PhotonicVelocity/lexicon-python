@@ -16,6 +16,7 @@ from .resources.playlists import Playlists
 from .resources.tag_categories import TagCategories
 from .resources.tags import Tags
 from .resources.tracks import Tracks
+from .resources.watch_folder import WatchFolder
 from .tools import playlists as playlist_tools
 from .tools import tracks as track_tools
 
@@ -107,6 +108,7 @@ class Lexicon:
     playlists: Playlists
     tags: Tags
     player: Player
+    watch_folder: WatchFolder
     tools: Tools
 
     def __init__(
@@ -181,6 +183,7 @@ class Lexicon:
         self.tags: Tags = Tags(self)
         self.tags.categories = TagCategories(self)
         self.player: Player = Player(self, tracks=self.tracks)
+        self.watch_folder: WatchFolder = WatchFolder(self)
         self.tools = Tools()
 
         if verify_connection:
@@ -354,6 +357,7 @@ class Lexicon:
         action: ControlAction,
         /,
         *,
+        release: bool = False,
         validation: ValidationMode = "warn",
         timeout: Optional[int] = None,
         **parameters: Any,
@@ -364,11 +368,16 @@ class Lexicon:
         ----------
         action
             Action name, such as ``"MusicPlayer_Eject"``.
+        release
+            If True, end a press-and-hold action, the way a key going up ends its
+            hotkey. Sent as ``"release": true`` next to ``action``; never sent
+            when False. Needs Lexicon v1.12.11 or newer.
         validation
             Validation mode: ``"off"`` sends any action name, ``"warn"`` logs a
-            name missing from ``ControlAction`` and sends nothing, and ``"strict"``
-            raises on one. Use ``"off"`` for
-            ``PluginRunAction_<pluginId>:<actionId>``, which is not in the list.
+            name missing from ``ControlAction`` (or a ``release`` that is not a
+            bool) and sends nothing, and ``"strict"`` raises on one. Use ``"off"``
+            for ``PluginRunAction_<pluginId>:<actionId>``, which is not in the
+            list.
         timeout
             Timeout in seconds for this request.
         **parameters
@@ -393,16 +402,36 @@ class Lexicon:
         can name actions that the running Lexicon rejects: 1.12 rejects the
         ``Direct2Cdj_*`` names, and an older release does not know actions the
         spec added later. See ``docs/api-issues.md``.
+
+        ``MusicPlayer_Cue``, ``MusicPlayer_Hotcue`` and ``MusicPlayer_Hotcue1`` to
+        ``16`` hold: on a stopped track they play from the cue for as long as the
+        key is down, then go back to it. Send the press, then the same action
+        and parameters with ``release=True`` when the button is let go::
+
+            lex.control("MusicPlayer_Hotcue", index=2)                # button down
+            lex.control("MusicPlayer_Hotcue", index=2, release=True)  # button up
+
+        Lexicon matches a release to its press by the action name and ``index``.
+        Without a release the cue keeps playing until the same action is sent
+        again. A release with nothing held does nothing. Lexicon 1.12.10 and
+        older reject ``release``, so the call returns False there.
         """
         if validation != "off" and action not in CONTROL_ACTIONS:
             if validation == "strict":
                 raise ValueError(f"Invalid action for control: {action}")
             self._logger.warning("Invalid action for control: %s", action)
             return False
+        if validation != "off" and not isinstance(release, bool):
+            if validation == "strict":
+                raise ValueError(f"Invalid release for control: {release!r}")
+            self._logger.warning("Invalid release for control: %r", release)
+            return False
 
         payload: dict[str, Any] = {"action": action}
         if parameters:
             payload["parameters"] = parameters
+        if release is not False:
+            payload["release"] = release
         response = self.request("POST", "/control", json=payload, timeout=timeout)
         # Lexicon 1.11.15 answers HTTP 200 with only a "message" when a handler throws
         # an error that has no code. See docs/api-issues.md.
