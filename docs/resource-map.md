@@ -31,6 +31,8 @@ Tracks
     v1.11 the second request fails and the wrapper returns the first 1000 with a warning.
   - Filter `id` is sent as a comma separated string. When more tracks match than ids were sent, Lexicon ignored the
     filter (v1.11) and the wrapper returns `None`.
+  - Filters `fileType` (v1.12) and `fileName` (v1.12.9) are filters only. Lexicon rejects them in `fields`, so the
+    wrapper does not add them to the returned fields.
 - `lex.tracks.add(locations)` -> `POST /v1/tracks` (returns: track list from `data.tracks`)
 - `lex.tracks.update(id, edits)` -> `PATCH /v1/track` (returns: updated track dict from `data.track`; v1.11 returns
   `{id, edits}` or `{}`, so the wrapper falls back to `GET /v1/track`; `id` may be `"selected"` on v1.12)
@@ -89,10 +91,20 @@ Player
 - `lex.player.queue()` -> `GET /v1/queue` (returns: track list from `data.tracks`; does not include the track in the
   player)
 
+Watch folder
+
+- `lex.watch_folder.scan()` -> `POST /v1/watch-folder/scan` (returns: dict from `data` with `folder`, `filesFound`,
+  `newFiles`, `timeLimitReached`; v1.12.11)
+  - Returns once Lexicon has listed the folder. The new files become incoming tracks some seconds later; read them with
+    `lex.tracks.list(source="incoming")`.
+  - Waits at least 70 seconds for the answer, since listing a large folder can take Lexicon up to its scan time limit.
+
 Control
 
-- `lex.control(action, **parameters)` -> `POST /v1/control` (returns: bool; no body)
+- `lex.control(action, release=False, **parameters)` -> `POST /v1/control` (returns: bool; no body)
   - `True` means Lexicon accepted the request. It does not wait for the action and accepts one whose target is missing.
+  - `release=True` sends `release: true` next to `action`, which ends a press-and-hold action such as `MusicPlayer_Cue`
+    (v1.12.11).
   - Action names follow the newest spec plus the v1.11 `Direct2Cdj_*` names of the ten `DeckConnect_*` load actions, so
     each Lexicon version rejects some of them. See api-issues.md.
 
@@ -105,6 +117,7 @@ Control
 - tags: list, add, update, delete
 - tags.categories: list, add, update, delete
 - player: playing, queue
+- watch_folder: scan
 
 ## Escape Hatch
 
