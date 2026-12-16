@@ -327,6 +327,102 @@ Multi Library (in Lexicon since 1.12.0, off by default):
 - Approved apps are shared by all libraries: an app approved while the main library was open was let in by name in a
   newly created library, without a popup (live-tested).
 
+### Checked 2026-12-16 (Lexicon 1.12.11)
+
+Lexicon 1.12.6 to 1.12.11 (there was no 1.12.7) add one endpoint, a flag on `POST /v1/control`, and a search filter, and
+widen the range of cue and tempo marker times. The spec published with 1.12.11 describes far more than that, and most of
+what it adds is not in the app. `docs/lexicon-api-docs.yaml` now holds that spec. The points below were tested against
+1.12.11 on an empty library unless marked "app bundle", and the integration suite passes on 1.12.11. The release each
+change first appeared in comes from the app bundles of 1.12.5, 1.12.6, 1.12.8, 1.12.9, 1.12.10 and 1.12.11.
+
+The spec is ahead of the app:
+
+- The spec grew from 28 to 63 operations. Of the 35 new ones, Lexicon 1.12.11 has `POST /v1/watch-folder/scan` and
+  nothing else. The other 34 answer `Endpoint /v1/... does not exist` with code `4`. That is the bulk `PATCH /v1/tracks`
+  and 33 of the 34 operations in the new block tagged `Actions`: `/task`, `/incoming/done`, `/incoming/send`,
+  `/statistics`, `/broken-tracks/*`, `/unused-files/*`, `/genres`, `/genres/rename`, `/artists`, `/artists/rename`,
+  `/history`, `/history/session`, `/tracks/analyze`, `/tracks/generate-cues`, `/tracks/move`, `/tracks/write-tags`,
+  `/tracks/reload-tags`, `/tracks/tag-lookup`, `/tracks/archive`, `/tracks/unarchive`, `/templates`, `/macros`,
+  `/macros/run`, `/recipes/apply`, `/smart-fixes/apply`, `/playlist/add-tracks`, `/archive/scan`, `/archive/cleanup`,
+  `/undo` and `/playlist-occurrence`. `PATCH /v1/tracks` and the `GET` ones were requested; the app bundle has none of
+  the routes and no task or action registry code.
+- The spec marks these "Starting in Lexicon v1.12.11", and 1.12.11 does not have them:
+  - `PATCH /v1/tracks`, the bulk edit.
+  - `shortcut` on `PATCH /v1/tag`: `'shortcut' is not allowed, value: 3`. `POST /v1/tag` rejects it the same way.
+  - `DELETE /v1/tracks` leaving an undo entry and removing cloud backup links: the handler is the one 1.12.5 has (app
+    bundle).
+  - Error codes `116` and `117`: the app defines `114` and `115` and stops there (app bundle).
+- The spec's description of `PATCH /v1/track` now says `incoming` and `archived` can be edited. That already worked in
+  1.12.0; see the 2026-11-11 section.
+- The generated block has twelve lines such as `description: !<tag:yaml.org,2002:js/undefined> ''`. A YAML safe loader
+  stops on that tag (PyYAML: "could not determine a constructor for the tag"). `scripts/update_control_actions.py` reads
+  past it.
+- The Control Actions enum is the same as in the spec published with 1.12.5.
+
+Watch folder scan, `POST /v1/watch-folder/scan` (1.12.11):
+
+- It takes no input. Any body key is rejected: `'bogus' is not allowed, value: 1`, code `5`.
+- The spec says only that `data` is an object. It holds `folder`, `filesFound`, `newFiles` and `timeLimitReached`.
+- `folder` is the watch folder as Lexicon stored it, which can be another spelling of the folder the user picked: a
+  folder reached through a symlink came back with the link resolved.
+- `filesFound` counts every audio file under the folder, the ones already in the library included. `newFiles` counts the
+  files this scan queued for import. A second scan sent right after the first answered `filesFound: 1`, `newFiles: 0`
+  while the file was still waiting.
+- The response comes before the import. A short WAV file became an incoming track 8 to 12 seconds after the scan
+  answered, in six runs. In the app bundle a file has to keep its size and modification time over two checks 2 seconds
+  apart, and ready files are added in a batch another 2 seconds later. Nothing in the response says which tracks were
+  added or when.
+- The track's `title` is the file name without the extension, and `incoming` is `1`.
+- In one test the watch folder was on a cloud storage mount, and Lexicon did not import a new file on its own within 20
+  seconds. The scan picked it up.
+- Lexicon lists the folder in its window process, so the app and every other API request wait for it. The listing stops
+  at the setting "Watch folder scan time limit (seconds)", 60 by default, and the response then has
+  `timeLimitReached: true`. Lexicon's HTTP server also gives a request 60 seconds (app bundle). `watch_folder.scan()`
+  waits 70.
+- Errors (app bundle, not tested): code `115` when no watch folder is active, because none is set or the folder is
+  missing or cannot be read, and code `114` when the user's plan does not include the watch folder. Both come with
+  HTTP 400. The watch folder is stored per library, and a library other than the first has none until one is set while
+  it is open.
+- The scan does not move, rename or delete files (app bundle).
+
+Control:
+
+- `release` is a boolean next to `action` and `parameters`, not inside `parameters`.
+  `{"action": "MusicPlayer_Cue", "release": true}` with nothing held answered HTTP 200 and `{}`. A value that is not a
+  boolean is rejected: `'release' must be a boolean, value: yes`. Lexicon 1.12.10 and older reject the key (app bundle).
+- The spec names `MusicPlayer_Cue` and `MusicPlayer_Hotcue` as the actions that hold. In the app bundle
+  `MusicPlayer_Hotcue1` to `16` hold too. Lexicon matches a release to its press by the action name and
+  `parameters.index`, sending the action again first lets go of the earlier hold, and a release is accepted for any
+  action name, even one that does not exist.
+- Up to 1.12.10 a hold started through the API ended at the next key-up in Lexicon's window (app bundle). From 1.12.11
+  only a release, or the same action sent again, ends it.
+- The 1.12.9 bundle adds `GhostCurator_MoveOverlayToPointer`, `GhostCurator_ToggleOverlayAtPointer` and
+  `GhostCurator_ToggleOverlayCompact`, which the spec does not list. See Undocumented Control Actions below.
+
+Search:
+
+- `GET /v1/search/tracks` takes a filter `fileName` since 1.12.9. The spec does not list it. It matches tracks whose
+  file name, the last part of `location`, contains the value, ignoring case: `location_a` and `LOCATION_A.WAV` both
+  found `test_location_a.wav`. `_` and `%` match themselves. Like `fileType` it is a filter only: Lexicon rejects it in
+  `fields` and `sort` and does not return it (app bundle). Older versions reject the filter (app bundle).
+
+Track edits:
+
+- Since 1.12.6, `PATCH /v1/track` takes cue `startTime` and `endTime` and tempo marker `startTime` from -10 to 86400
+  seconds. A tempo marker at `-0.25` and at `-10`, a cue at `-1.5`, and a loop from `-2` to `-1` were stored as sent.
+  `-10.01` is rejected: `tempo marker 0 startTime must be a number of seconds between -10 and 86400`. 1.12.5 and older
+  allow 0 to 86400 (app bundle). The client does not check the range.
+
+Adding tracks:
+
+- Since 1.12.8, `POST /v1/tracks` leaves a file it cannot add out of `data.tracks`. Before, such a track could come back
+  without an `id`. Files whose name starts with `._` are skipped on every platform (app bundle, not tested).
+
+Playlists:
+
+- Since 1.12.11, `POST /v1/playlist`, `PATCH /v1/playlist` and `DELETE /v1/playlists` redraw Lexicon's playlist tree a
+  quarter of a second or more after the request instead of during it. The responses are unchanged (app bundle).
+
 ## Undocumented Fields in API Responses
 
 - `GET /v1/track`
@@ -342,15 +438,21 @@ Multi Library (in Lexicon since 1.12.0, off by default):
 ## Undocumented Control Actions
 
 `POST /v1/control` accepts any action the app's hotkey executor resolves, not only the enum in the spec. These are in
-the Lexicon 1.12.5 bundle but not in the spec, and have not been live-tested:
+the Lexicon 1.12.11 bundle but not in the spec, and have not been live-tested:
 
 - `Appearance_ZoomReset`, `Incoming_AllDone`, `MusicPlayer_MetronomeSettings`, and `Navigation_SyncMobileApp`, in the
   bundle since 1.12.0.
 - `Navigation_Back` and `Navigation_Forward`, new in 1.12.5.
+- `GhostCurator_MoveOverlayToPointer`, `GhostCurator_ToggleOverlayAtPointer`, and `GhostCurator_ToggleOverlayCompact`,
+  new in 1.12.9.
 
 `ControlAction` leaves them out; send them with `validation="off"`. The plugin actions (`PluginRunActionByName`,
 `PluginRunAction_<pluginId>:<actionId>`) and the player load actions, which this section listed while the spec lacked
 them, have been in the spec since its 2026-11-01 publication.
+
+Four more names are in the bundle's hotkey list, and `POST /v1/control` ignores them on purpose: it answers HTTP 200 and
+does nothing for `MusicPlayer_TempomarkerMoveGridLeft`, `MusicPlayer_TempomarkerMoveGridRight`,
+`MusicPlayer_TempomarkerIncreaseBpm`, and `MusicPlayer_TempomarkerDecreaseBpm` (app bundle, 1.12.5 and 1.12.11).
 
 ## Other Minor Documentation Issues
 

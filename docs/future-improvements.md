@@ -508,12 +508,23 @@ Left open when v1.12 support landed (2026-11-11):
 2. **All tracks from `update("selected")`.** The response's `data.tracks` holds every edited track, but `update()`
    returns `data.track`, the first one. An `update_selected()` returning the list would expose it.
 3. **Control actions found only in the app bundle.** `Appearance_ZoomReset`, `Incoming_AllDone`,
-   `MusicPlayer_MetronomeSettings`, and `Navigation_SyncMobileApp` (since 1.12.0) and `Navigation_Back` and
-   `Navigation_Forward` (since 1.12.5) are in the hotkey enum but not the spec. Test them against an empty library
-   before adding them to `ControlAction`.
+   `MusicPlayer_MetronomeSettings`, and `Navigation_SyncMobileApp` (since 1.12.0), `Navigation_Back` and
+   `Navigation_Forward` (since 1.12.5), and `GhostCurator_MoveOverlayToPointer`, `GhostCurator_ToggleOverlayAtPointer`,
+   and `GhostCurator_ToggleOverlayCompact` (since 1.12.9) are in the hotkey enum but not the spec. Test them against an
+   empty library before adding them to `ControlAction`.
 4. **Cue `activeLoop` as a boolean on v1.11.** The client now sends `true`/`false`, which v1.12 requires. v1.11.15
    accepted `0`/`1`; booleans were not tested there.
 5. **Storing tokens.** The client keeps `lex.token` in memory and leaves storage to the caller. A helper that saves it
    per host and app name (keyring or a config file) would make remote use easier.
 6. **Dropping v1.11.** The fallbacks (re-fetch after `PATCH /v1/track`, the `id` filter check, the paging retry, the
    `Direct2Cdj_*` names) can go once v1.11 support ends.
+7. **Operations the spec has and Lexicon does not yet.** The spec published with v1.12.11 lists 34 operations that
+   v1.12.11 does not serve (see api-issues.md, 2026-12-16): actions that run as a task and answer with a `taskId` (`GET`
+   and `DELETE /v1/task`), a bulk `PATCH /v1/tracks`, Incoming (`/incoming/done`, `/incoming/send`), analysis, cue
+   generation, tag writing and lookup, statistics, genre and artist cleanup, history, macros, recipes and smart fixes.
+   It also adds `shortcut` to `PATCH /v1/tag`, which v1.12.11 rejects. Wrap them when a release has them, from the app
+   bundle and live tests, since the spec says little about the responses. `tracks.analyze()` could then move to
+   `POST /v1/tracks/analyze`, which has the completion signal the control action lacks.
+8. **Waiting for scanned tracks.** `watch_folder.scan()` returns counts, and the README shows a loop that polls the
+   incoming tracks until the new ones are there. A helper could do that: scan, wait until `newFiles` more incoming
+   tracks exist or a timeout passes, and return them.

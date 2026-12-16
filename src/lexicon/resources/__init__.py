@@ -6,6 +6,7 @@ from .playlists import Playlists
 from .tag_categories import TagCategories
 from .tags import Tags
 from .tracks import Tracks
+from .watch_folder import WatchFolder
 
 __all__ = [
     "Player",
@@ -14,4 +15,5 @@ __all__ = [
     "TagCategories",
     "Tags",
     "Tracks",
+    "WatchFolder",
 ]

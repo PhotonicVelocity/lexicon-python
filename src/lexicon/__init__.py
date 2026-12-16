@@ -23,6 +23,7 @@ from .resources.tracks_types import (
     TempoRange,
     TrackResponse,
 )
+from .resources.watch_folder_types import WatchFolderScanResponse
 
 __all__ = [
     "Color",
@@ -47,4 +48,5 @@ __all__ = [
     "TempoMarkerUpdate",
     "TempoRange",
     "TEMPO_RANGES",
+    "WatchFolderScanResponse",
 ]

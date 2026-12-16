@@ -369,6 +369,28 @@ def test_search_by_id_and_file_type(lexicon):
     assert lexicon.tracks.search({"fileType": "flac"}, fields=["id"]) == []
 
 
+def test_search_by_file_name(lexicon):
+    """The 1.12.9 fileName filter matches part of the file name, ignoring case.
+
+    test_update_location left a track at test_location_a.wav, and test_add_track
+    one at test_track.wav.
+    """
+
+    def file_names(value):
+        results = lexicon.tracks.search({"fileName": value}, fields=["id", "location"])
+        assert results is not None
+        return sorted(t["location"].rsplit("/", 1)[-1] for t in results)
+
+    assert file_names("location_a") == ["test_location_a.wav"]
+    assert file_names("LOCATION_A.WAV") == ["test_location_a.wav"]
+    assert file_names("no such file name") == []
+    # "_" and "%" are literal: as LIKE wildcards, "t_ack" and "t%k" would match
+    # test_track.wav.
+    assert file_names("test_track") == ["test_track.wav"]
+    assert file_names("t_ack") == []
+    assert file_names("t%k") == []
+
+
 def test_search_untagged_and_limit(lexicon):
     """tags=None finds untagged tracks, and limit caps the result."""
     untagged = lexicon.tracks.search({"tags": None}, fields=["id", "tags"])

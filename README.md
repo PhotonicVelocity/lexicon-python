@@ -8,7 +8,7 @@ API.
 
 ## Features
 
-- Resource grouped client (`lex.tracks`, `lex.playlists`, `lex.tags`, `lex.player`)
+- Resource grouped client (`lex.tracks`, `lex.playlists`, `lex.tags`, `lex.player`, `lex.watch_folder`)
 - Player and hotkey commands via `lex.player` and `lex.control()`
 - Pagination handled for `tracks.list()` and `tracks.search()` (API returns 1000 per page)
 - Lexicon v1.12 app approval and tokens, with v1.11 still supported
@@ -291,6 +291,9 @@ lex.tracks.search({"tags": None})              # no tags at all (v1.12)
 # Lexicon v1.12: look tracks up by id, or by file extension
 lex.tracks.search({"id": [12, 48, 153]}, fields=["id", "title"])
 lex.tracks.search({"fileType": "flac"})
+
+# Lexicon v1.12.9: by part of the file name, ignoring case
+lex.tracks.search({"fileName": "extended mix"})
 ```
 
 Tag filter details:
@@ -376,6 +379,48 @@ queue = lex.player.queue()  # the tracks after the loaded one
 `playing()` returns the loaded track whether it is playing or paused. For Beatport, Apple Music, and Spotify tracks,
 `track` is not a library row: `id` is the service's own track ID, and `duration` is the length of the preview clip.
 
+## Watch Folder
+
+`lex.watch_folder.scan()` has Lexicon look through its watch folder once, like the `Refresh` link on the Incoming page.
+Audio files that are not in the library yet are imported as incoming tracks. It needs Lexicon v1.12.11.
+
+```python
+result = lex.watch_folder.scan()
+# {"folder": "/Music/Watch Folder", "filesFound": 12, "newFiles": 3, "timeLimitReached": False}
+```
+
+- The call returns once Lexicon has listed the folder, before anything is imported. Lexicon then waits until each new
+  file has stopped changing and adds it, so a complete file becomes a track about ten seconds later. The result does not
+  say which tracks were added; read them with `lex.tracks.list(source="incoming")`.
+- `filesFound` counts every audio file in the folder, the ones already in the library included. `newFiles` counts the
+  files this scan queued for import. A file still waiting from an earlier scan is not counted again, so a second scan
+  right after the first reports `0`.
+- `timeLimitReached` is `True` when listing the folder took longer than Lexicon's scan time limit and the rest of the
+  folder was skipped. The limit is 60 seconds unless changed in the Lexicon settings under File Management.
+- `scan()` returns `None` when Lexicon has no watch folder it can read (Lexicon stores the watch folder per library),
+  when the user's Lexicon plan does not include the watch folder, and on Lexicon v1.12.10 and older. The logged warning
+  carries Lexicon's message.
+- The scan never moves, renames or deletes files.
+- Lexicon is busy while it lists a large folder, so `scan()` waits at least 70 seconds for the answer unless you pass
+  `timeout=`.
+
+To wait for the new tracks, compare the incoming tracks before and after:
+
+```python
+import time
+
+before = {t["id"] for t in lex.tracks.list(source="incoming", fields=["id"]) or []}
+result = lex.watch_folder.scan()
+new_tracks = []
+deadline = time.monotonic() + 120
+while result and len(new_tracks) < result["newFiles"] and time.monotonic() < deadline:
+    time.sleep(2)
+    incoming = lex.tracks.list(source="incoming", fields=["id", "title", "location"]) or []
+    new_tracks = [t for t in incoming if t["id"] not in before]
+```
+
+Keep the deadline: a file Lexicon cannot import never shows up.
+
 ## Control
 
 `lex.control()` runs the commands that can be bound to a hotkey. Parameters use their API names.
@@ -385,6 +430,10 @@ lex.control("MusicPlayer_TogglePlay")
 lex.control("MusicPlayer_Load", id=123)
 lex.control("MusicPlayer_Seek", seconds=30)
 lex.control("GhostCurator_LoadSuggestion", index=0, deckNumber=2)
+
+# Lexicon v1.12.11: hold a cue like a key held down, then let go
+lex.control("MusicPlayer_Hotcue", index=2)
+lex.control("MusicPlayer_Hotcue", index=2, release=True)
 ```
 
 It returns `True` when Lexicon accepts the request. Lexicon does not wait for the action to finish and has no completion
@@ -394,6 +443,12 @@ the newest API spec, so it can hold actions an older Lexicon does not know, such
 `DeckConnect_FindDeckTrack`, which the spec published with v1.12.5 added. It also keeps `Direct2Cdj_LoadDeck`,
 `Direct2Cdj_LoadDeck1` to `8`, and `Direct2Cdj_LoadEmptyDeck`, the v1.11 names of the `DeckConnect_*` load actions;
 v1.12 rejects them.
+
+`MusicPlayer_Cue`, `MusicPlayer_Hotcue`, and `MusicPlayer_Hotcue1` to `16` are press-and-hold actions: on a stopped
+track they play from the cue for as long as the key is down, then go back to the cue. Through the API, send the action
+for the press, then the same action and parameters with `release=True` for letting go. Without a release the cue keeps
+playing until the same action is sent again, and a release with nothing held does nothing. `release` needs Lexicon
+v1.12.11; older versions reject it and the call returns `False`.
 
 ## Tools
 
@@ -442,6 +497,7 @@ High level namespaces (full mapping in `docs/resource-map.md`):
 - `lex.tags`: list, add, update, delete
 - `lex.tags.categories`: list, add, update, delete
 - `lex.player`: playing, queue
+- `lex.watch_folder`: scan (v1.12.11)
 - `lex.control()`: run a control action
 - `lex.pair()`: ask the user to allow the app and get its token (v1.12)
 
@@ -461,6 +517,10 @@ v1.11 answers differently:
 | `tags.categories.update(tags=, position=)`           | yes                     | accepted but ignored                                     |
 | Cue `activeLoop`                                     | sent as `true`/`false`  | not tested with booleans                                 |
 | DeckConnect actions                                  | `DeckConnect_*`         | `Direct2Cdj_*` for the ten load actions                  |
+
+Some things need a later v1.12 release: the `fileName` search filter needs v1.12.9, and `watch_folder.scan()` and
+`control(..., release=True)` need v1.12.11. Older versions refuse them, and the calls return `None`, `None`, and
+`False`.
 
 ## Type Hints
 
@@ -519,6 +579,9 @@ One-time setup:
 1. In the Lexicon settings, under `Advanced`, turn on `Multi Library` and restart Lexicon when asked.
 2. Go to `File` > `Library` > `Manage libraries`, click `Add library`, enter a `Library name` (for example
    `lexicon-python tests`) and click `Create library`. Leave it empty.
+3. Optional, for the watch folder test: switch Lexicon to the test library, open `Incoming` in the sidebar, click
+   `Watch Options`, and set the watch folder to an empty folder that nothing else uses. Lexicon stores the watch folder
+   per library, so this does not change the one of your own library. Without it the test is skipped.
 
 Each run:
 
@@ -538,6 +601,10 @@ with `IntTest`, tag categories starting with `Integration`), before the first te
 the last one it also deletes every track. The end cleanup runs when tests fail or the run is interrupted with Ctrl-C; if
 it fails, the run ends with an error that lists what was left. A run that is killed outright can leave tracks behind,
 and the next run then refuses to start: delete them in Lexicon, in the test library.
+
+The watch folder test writes one short WAV file into the test library's watch folder, has Lexicon scan it, and deletes
+the file and its track again. It is skipped when the test library has no watch folder or the folder already holds audio
+files.
 
 ### Linting and Formatting
 

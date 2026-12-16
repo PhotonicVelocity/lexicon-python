@@ -168,10 +168,11 @@ def _normalize_fields(
 
 # Fields that can be filtered on by the search API endpoint. Lexicon v1.12 rejects any other
 # field with a 400. "id" and "fileType" are new in v1.12; v1.11 ignores "id" and returns every
-# track, and rejects "fileType".
+# track, and rejects "fileType". "fileName" is new in v1.12.9; older versions reject it.
 FilterField = Literal[
     "id",
     "fileType",
+    "fileName",
     "title",
     "artist",
     "albumTitle",
@@ -506,6 +507,7 @@ TextField = Literal[
     "color",
     "location",
     "fileType",
+    "fileName",
     "importSource",
     "extra1",
     "extra2",
@@ -750,8 +752,8 @@ class TrackResponse(TypedDict, total=False):
     dateModified: ReadOnly[str]
     sizeBytes: ReadOnly[int]
     sampleRate: ReadOnly[int]
-    # fileType is a search filter only: Lexicon v1.12 does not return it and rejects
-    # it in `fields`.
+    # fileType and fileName are search filters only: Lexicon v1.12 does not return
+    # them and rejects them in `fields`.
     trackNumber: ReadOnly[int]
     energy: ReadOnly[int]
     danceability: ReadOnly[int]

@@ -68,6 +68,11 @@ def test_control_accepts_an_action_from_the_1_12_5_spec(lexicon):
     assert lexicon.control("MusicPlayer_StopPreview") is True
 
 
+def test_control_accepts_release_from_1_12_11(lexicon):
+    """A release with nothing held does nothing, but Lexicon 1.12.11 accepts the flag."""
+    assert lexicon.control("MusicPlayer_Cue", release=True) is True
+
+
 def test_client_sends_its_app_name(lexicon):
     """The fixture's client is let in under its own app name."""
     assert lexicon.app_name == "lexicon-python integration tests"

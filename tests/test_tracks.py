@@ -2061,6 +2061,26 @@ class Lexicon112TrackTests(unittest.TestCase):
         self.assertEqual(result, [{"id": 3}])
         self.assertEqual(mocked.call_args.kwargs["json"]["fields"], ["id", "artist"])
 
+    def test_search_file_name_filter(self):
+        payload, _, errors = _normalize_filters({"fileName": "Intro_Edit"})
+        self.assertEqual(payload, {"fileName": "Intro_Edit"})
+        self.assertIsNone(errors)
+
+    def test_search_file_name_filter_is_not_returned(self):
+        # fileName is filter-only like fileType: Lexicon rejects it in `fields`.
+        with patch.object(
+            self.tracks, "_request", return_value=self._page([3], 1)
+        ) as mocked:
+            result = self.tracks.search(
+                {"fileName": "intro", "artist": "a"},
+                fields=["id"],
+                validation="strict",
+            )
+        self.assertEqual(result, [{"id": 3}])
+        json = mocked.call_args.kwargs["json"]
+        self.assertEqual(json["fields"], ["id", "artist"])
+        self.assertEqual(json["filter"]["fileName"], "intro")
+
     # --- cue point and tempo marker payloads ---
 
     def test_cuepoint_data_is_kept(self):

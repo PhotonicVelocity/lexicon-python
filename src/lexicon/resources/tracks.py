@@ -368,6 +368,7 @@ class Tracks(Resource):
               IDs in one request. Needs Lexicon v1.12; older versions ignore it, so
               the search returns None rather than the whole library.
             - ``fileType``: the file extension, such as ``"mp3"`` (v1.12).
+            - ``fileName``: part of the file name, case-insensitive (v1.12.9).
             - ``tags``: labels separated by commas; ``None`` finds untagged tracks
               (v1.12).
         limit
@@ -432,8 +433,8 @@ class Tracks(Resource):
                 self._logger.warning("Skipping search: no valid filters remain.")
                 return None
 
-            # Return the filtered fields too, except filter-only ones such as fileType,
-            # which Lexicon rejects in `fields`.
+            # Return the filtered fields too, except filter-only ones such as fileType
+            # and fileName, which Lexicon rejects in `fields`.
             filter_fields = cast(
                 list[TrackField],
                 [field for field in filter_payload if field in TRACK_FIELDS],
